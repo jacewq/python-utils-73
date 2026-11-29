@@ -1,29 +1,36 @@
-export interface PythonProcessConfig {
-  executablePath: string;
-  env?: Record<string, string>;
-}
+/**
+ * Utility functions for common python-utils-73 operations
+ */
 
-export const sanitizePath = (path: string): string => {
-  return path.replace(/[\\/]+/g, '/').replace(/\s+/g, '_');
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 };
 
-export const formatCommandArgs = (args: string[]): string => {
-  return args.map((arg) => (arg.includes(' ') ? `"${arg}"` : arg)).join(' ');
+export const chunkArray = <T>(array: T[], size: number): T[][] => {
+  return Array.from({ length: Math.ceil(array.length / size) }, (_, i) =>
+    array.slice(i * size, i * size + size)
+  );
 };
 
-export const isVirtualEnv = (path: string): boolean => {
-  const normalized = path.toLowerCase();
-  return normalized.includes('venv') || normalized.includes('.venv');
-};
-
-export const parsePythonVersion = (versionStr: string): { major: number; minor: number } => {
-  const parts = versionStr.split('.').map(Number);
-  return {
-    major: parts[0] || 0,
-    minor: parts[1] || 0,
+export const debounce = <T extends (...args: any[]) => void>(
+  fn: T,
+  delay: number
+): ((...args: Parameters<T>) => void) => {
+  let timeoutId: ReturnType<typeof setTimeout>;
+  return (...args: Parameters<T>) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => fn(...args), delay);
   };
 };
 
-export const validateConfig = (config: PythonProcessConfig): boolean => {
-  return typeof config.executablePath === 'string' && config.executablePath.length > 0;
+export const getEnvironmentVariable = (key: string, defaultValue: string): string => {
+  return process.env[key] ?? defaultValue;
+};
+
+export const clamp = (value: number, min: number, max: number): number => {
+  return Math.min(Math.max(value, min), max);
+};
+
+export const isNotEmpty = <T>(value: T | null | undefined): value is T => {
+  return value !== null && value !== undefined;
 };
