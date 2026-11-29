@@ -1,33 +1,29 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
-  backoffFactor?: number;
+export interface PythonProcessConfig {
+  executablePath: string;
+  env?: Record<string, string>;
 }
 
-/**
- * Executes an asynchronous function with exponential backoff retry logic.
- */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions
-): Promise<T> {
-  let { maxAttempts, delayMs } = options;
-  const backoff = options.backoffFactor ?? 1;
+export const sanitizePath = (path: string): string => {
+  return path.replace(/[\\/]+/g, '/').replace(/\s+/g, '_');
+};
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      const isLastAttempt = attempt === maxAttempts;
+export const formatCommandArgs = (args: string[]): string => {
+  return args.map((arg) => (arg.includes(' ') ? `"${arg}"` : arg)).join(' ');
+};
 
-      if (isLastAttempt) {
-        throw error;
-      }
+export const isVirtualEnv = (path: string): boolean => {
+  const normalized = path.toLowerCase();
+  return normalized.includes('venv') || normalized.includes('.venv');
+};
 
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-      delayMs *= backoff;
-    }
-  }
+export const parsePythonVersion = (versionStr: string): { major: number; minor: number } => {
+  const parts = versionStr.split('.').map(Number);
+  return {
+    major: parts[0] || 0,
+    minor: parts[1] || 0,
+  };
+};
 
-  throw new Error('Unreachable code path in retry logic');
-}
+export const validateConfig = (config: PythonProcessConfig): boolean => {
+  return typeof config.executablePath === 'string' && config.executablePath.length > 0;
+};
