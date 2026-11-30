@@ -1,42 +1,36 @@
-interface CacheEntry<T> {
-  value: T;
-  expiry: number;
+import { execSync } from 'child_process';
+
+interface ExecutionResult {
+  output: string;
+  status: number | null;
 }
 
 /**
- * Optimized data provider with time-based memoization
+ * Executes python scripts using the system interpreter
  */
-export class DataService {
-  private cache = new Map<string, CacheEntry<any>>();
-  private readonly TTL_MS = 60000;
+export class PythonService {
+  private readonly pythonPath: string;
 
-  public async getCachedData<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
-    const now = Date.now();
-    const cached = this.cache.get(key);
+  constructor(pythonPath: string = 'python3') {
+    this.pythonPath = pythonPath;
+  }
 
-    if (cached && cached.expiry > now) {
-      return cached.value;
-    }
-
+  public runScript(scriptPath: string, args: string[] = []): ExecutionResult {
     try {
-      const value = await fetcher();
-      this.cache.set(key, {
-        value,
-        expiry: now + this.TTL_MS,
-      });
-      return value;
-    } catch (error) {
-      console.error(`Failed to fetch data for key: ${key}`, error);
-      throw error;
+      const command = `${this.pythonPath} ${scriptPath} ${args.join(' ')}`;
+      const stdout = execSync(command, { encoding: 'utf-8' });
+      return { output: stdout, status: 0 };
+    } catch (error: any) {
+      return {
+        output: error.stdout?.toString() || error.message,
+        status: error.status || 1
+      };
     }
   }
 
-  public clearExpired(): void {
-    const now = Date.now();
-    for (const [key, entry] of this.cache.entries()) {
-      if (entry.expiry <= now) {
-        this.cache.delete(key);
-      }
-    }
+  public formatOutput(raw: string): string[] {
+    return raw.split('\n').filter(line => line.trim() !== '');
   }
 }
+
+export const defaultPythonService = new PythonService();
