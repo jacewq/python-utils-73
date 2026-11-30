@@ -1,40 +1,31 @@
-export interface PythonProcessConfig {
-  executablePath: string;
-  workingDirectory: string;
-  timeoutMs: number;
-  env?: Record<string, string>;
-}
-
-export interface ExecutionResult {
+export interface PythonProcessResult {
+  exitCode: number;
   stdout: string;
   stderr: string;
-  exitCode: number | null;
   durationMs: number;
 }
 
-export interface ScriptMetadata {
-  id: string;
-  filename: string;
-  checksum: string;
-  lastModified: Date;
+export interface ExecutionOptions {
+  timeout?: number;
+  cwd?: string;
+  env?: Record<string, string>;
 }
 
-export type LoggerLevel = 'debug' | 'info' | 'warn' | 'error';
+export type LoggerFunction = (message: string, meta?: any) => void;
 
-export interface LogMessage {
-  level: LoggerLevel;
-  message: string;
-  timestamp: Date;
-  context?: Record<string, unknown>;
+export interface UtilityConfig {
+  pythonPath: string;
+  defaultTimeout: number;
+  verbose: boolean;
 }
 
-export type Nullable<T> = T | null | undefined;
-
-export type ProcessHandler = (result: ExecutionResult) => void | Promise<void>;
-
-export class PythonUtilsError extends Error {
-  constructor(public message: string, public code: string) {
-    super(message);
-    this.name = 'PythonUtilsError';
-  }
+export interface ValidationResult {
+  isValid: boolean;
+  errors: string[];
 }
+
+export const DEFAULT_CONFIG: UtilityConfig = {
+  pythonPath: '/usr/bin/python3',
+  defaultTimeout: 30000,
+  verbose: false
+};
