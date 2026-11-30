@@ -1,28 +1,36 @@
-interface AppConfig {
+import fs from 'fs';
+
+export interface AppConfig {
   port: number;
-  host: string;
   debug: boolean;
+  apiHost: string;
 }
 
 const DEFAULT_CONFIG: AppConfig = {
-  port: 8080,
-  host: 'localhost',
+  port: 3000,
   debug: false,
+  apiHost: 'localhost'
 };
 
 /**
- * Merges user-provided overrides with application defaults
+ * Merges user file configuration with hardcoded defaults
  */
-export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
+export function loadConfig(path?: string): AppConfig {
+  let userConfig: Partial<AppConfig> = {};
+
+  if (path && fs.existsSync(path)) {
+    try {
+      const fileContent = fs.readFileSync(path, 'utf-8');
+      userConfig = JSON.parse(fileContent);
+    } catch (error) {
+      console.error('Failed to parse config file, using defaults');
+    }
+  }
+
   return {
     ...DEFAULT_CONFIG,
-    ...overrides,
+    ...userConfig
   };
 }
 
-/**
- * Validation helper for runtime config checks
- */
-export function validateConfig(config: AppConfig): boolean {
-  return typeof config.port === 'number' && config.port > 0;
-}
+export const config = loadConfig(process.env.CONFIG_PATH);
