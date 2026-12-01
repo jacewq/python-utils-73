@@ -1,36 +1,28 @@
-import { execSync } from 'child_process';
-
-interface ExecutionResult {
-  output: string;
-  status: number | null;
+export interface RetryOptions {
+  maxRetries: number;
+  backoffMs: number;
 }
 
 /**
- * Executes python scripts using the system interpreter
+ * Executes a function with exponential backoff for network resilience
  */
-export class PythonService {
-  private readonly pythonPath: string;
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = { maxRetries: 3, backoffMs: 1000 }
+): Promise<T> {
+  let lastError: any;
 
-  constructor(pythonPath: string = 'python3') {
-    this.pythonPath = pythonPath;
-  }
-
-  public runScript(scriptPath: string, args: string[] = []): ExecutionResult {
+  for (let attempt = 0; attempt <= options.maxRetries; attempt++) {
     try {
-      const command = `${this.pythonPath} ${scriptPath} ${args.join(' ')}`;
-      const stdout = execSync(command, { encoding: 'utf-8' });
-      return { output: stdout, status: 0 };
-    } catch (error: any) {
-      return {
-        output: error.stdout?.toString() || error.message,
-        status: error.status || 1
-      };
+      return await operation();
+    } catch (err) {
+      lastError = err;
+      if (attempt === options.maxRetries) break;
+      
+      const delay = options.backoffMs * Math.pow(2, attempt);
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
 
-  public formatOutput(raw: string): string[] {
-    return raw.split('\n').filter(line => line.trim() !== '');
-  }
+  throw lastError;
 }
-
-export const defaultPythonService = new PythonService();
