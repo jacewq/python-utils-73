@@ -1,35 +1,46 @@
+import * as fs from 'fs';
+
+export interface AppConfig {
+  port: number;
+  host: string;
+  debug: boolean;
+}
+
+const DEFAULT_CONFIG: AppConfig = {
+  port: 8080,
+  host: 'localhost',
+  debug: false
+};
+
 /**
- * Utility functions for common string and collection operations
+ * Merges user config with defaults
  */
+export function loadConfig(path: string): AppConfig {
+  try {
+    if (!fs.existsSync(path)) {
+      return DEFAULT_CONFIG;
+    }
 
-export const capitalize = (str: string): string => {
-  if (!str) return '';
-  return str.charAt(0).toUpperCase() + str.slice(1);
-};
+    const fileContent = fs.readFileSync(path, 'utf-8');
+    const userConfig: Partial<AppConfig> = JSON.parse(fileContent);
 
-export const chunkArray = <T>(array: T[], size: number): T[][] => {
-  const chunks: T[][] = [];
-  for (let i = 0; i < array.length; i += size) {
-    chunks.push(array.slice(i, i + size));
+    return {
+      ...DEFAULT_CONFIG,
+      ...userConfig
+    };
+  } catch (error) {
+    console.error(`Failed to load config from ${path}, using defaults:`, error);
+    return DEFAULT_CONFIG;
   }
-  return chunks;
-};
+}
 
-export const isNotEmpty = <T>(value: T | null | undefined): value is T => {
-  return value !== null && value !== undefined;
-};
-
-export const sleep = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-};
-
-export const slugify = (str: string): string => {
-  return str
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)+/g, '');
-};
-
-export const getOrDefault = <T>(value: T | undefined | null, defaultValue: T): T => {
-  return value ?? defaultValue;
-};
+/**
+ * Validates config object structure
+ */
+export function isValidConfig(config: any): config is AppConfig {
+  return (
+    typeof config.port === 'number' &&
+    typeof config.host === 'string' &&
+    typeof config.debug === 'boolean'
+  );
+}
