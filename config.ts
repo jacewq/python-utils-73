@@ -1,36 +1,45 @@
-import fs from 'fs';
+/**
+ * Application configuration management for python-utils-73
+ */
 
 export interface AppConfig {
-  port: number;
-  debug: boolean;
-  apiHost: string;
+  readonly maxRetries: number;
+  readonly timeoutMs: number;
+  readonly environment: 'development' | 'production' | 'staging';
 }
 
-const DEFAULT_CONFIG: AppConfig = {
-  port: 3000,
-  debug: false,
-  apiHost: 'localhost'
+/**
+ * Default application settings
+ */
+export const defaultConfig: AppConfig = {
+  maxRetries: 3,
+  timeoutMs: 5000,
+  environment: 'development',
 };
 
 /**
- * Merges user file configuration with hardcoded defaults
+ * Validates provided configuration object
+ * @param config - The partial configuration to validate
+ * @returns boolean indicating if config is valid
  */
-export function loadConfig(path?: string): AppConfig {
-  let userConfig: Partial<AppConfig> = {};
-
-  if (path && fs.existsSync(path)) {
-    try {
-      const fileContent = fs.readFileSync(path, 'utf-8');
-      userConfig = JSON.parse(fileContent);
-    } catch (error) {
-      console.error('Failed to parse config file, using defaults');
-    }
+export function isValidConfig(config: Partial<AppConfig>): boolean {
+  if (config.maxRetries !== undefined && config.maxRetries < 0) {
+    return false;
   }
-
-  return {
-    ...DEFAULT_CONFIG,
-    ...userConfig
-  };
+  if (config.timeoutMs !== undefined && config.timeoutMs < 0) {
+    return false;
+  }
+  return true;
 }
 
-export const config = loadConfig(process.env.CONFIG_PATH);
+/**
+ * Merges user config with defaults
+ * @param userConfig - Partial configuration overrides
+ * @returns The complete merged configuration
+ */
+export function createConfig(userConfig: Partial<AppConfig>): AppConfig {
+  return {
+    ...defaultConfig,
+    ...userConfig,
+  };
+}
