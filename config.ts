@@ -1,45 +1,26 @@
-/**
- * Application configuration management for python-utils-73
- */
-
-export interface AppConfig {
-  readonly maxRetries: number;
-  readonly timeoutMs: number;
-  readonly environment: 'development' | 'production' | 'staging';
-}
+import * as winston from 'winston';
+import 'winston-daily-rotate-file';
 
 /**
- * Default application settings
+ * Logger configuration for python-utils-73
+ * Implements daily rotation to manage disk usage
  */
-export const defaultConfig: AppConfig = {
-  maxRetries: 3,
-  timeoutMs: 5000,
-  environment: 'development',
-};
-
-/**
- * Validates provided configuration object
- * @param config - The partial configuration to validate
- * @returns boolean indicating if config is valid
- */
-export function isValidConfig(config: Partial<AppConfig>): boolean {
-  if (config.maxRetries !== undefined && config.maxRetries < 0) {
-    return false;
-  }
-  if (config.timeoutMs !== undefined && config.timeoutMs < 0) {
-    return false;
-  }
-  return true;
-}
-
-/**
- * Merges user config with defaults
- * @param userConfig - Partial configuration overrides
- * @returns The complete merged configuration
- */
-export function createConfig(userConfig: Partial<AppConfig>): AppConfig {
-  return {
-    ...defaultConfig,
-    ...userConfig,
-  };
-}
+export const logger = winston.createLogger({
+  level: 'info',
+  format: winston.format.combine(
+    winston.format.timestamp(),
+    winston.format.json()
+  ),
+  transports: [
+    new winston.transports.DailyRotateFile({
+      filename: 'logs/app-%DATE%.log',
+      datePattern: 'YYYY-MM-DD',
+      zippedArchive: true,
+      maxSize: '20m',
+      maxFiles: '14d'
+    }),
+    new winston.transports.Console({
+      format: winston.format.simple()
+    })
+  ]
+});
