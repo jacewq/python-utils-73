@@ -3,8 +3,16 @@ import 'winston-daily-rotate-file';
 
 /**
  * Logger configuration for python-utils-73
- * Implements daily rotation to manage disk usage
+ * Implements daily rotation with 14-day retention
  */
+const transport = new winston.transports.DailyRotateFile({
+  filename: 'logs/app-%DATE%.log',
+  datePattern: 'YYYY-MM-DD',
+  zippedArchive: true,
+  maxSize: '20m',
+  maxFiles: '14d'
+});
+
 export const logger = winston.createLogger({
   level: 'info',
   format: winston.format.combine(
@@ -12,13 +20,7 @@ export const logger = winston.createLogger({
     winston.format.json()
   ),
   transports: [
-    new winston.transports.DailyRotateFile({
-      filename: 'logs/app-%DATE%.log',
-      datePattern: 'YYYY-MM-DD',
-      zippedArchive: true,
-      maxSize: '20m',
-      maxFiles: '14d'
-    }),
+    transport,
     new winston.transports.Console({
       format: winston.format.simple()
     })
