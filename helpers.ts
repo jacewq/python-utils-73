@@ -1,46 +1,33 @@
-import * as fs from 'fs';
-
-export interface AppConfig {
-  port: number;
-  host: string;
-  debug: boolean;
+export interface RetryOptions {
+  maxAttempts: number;
+  delayMs: number;
 }
 
-const DEFAULT_CONFIG: AppConfig = {
-  port: 8080,
-  host: 'localhost',
-  debug: false
-};
-
 /**
- * Merges user config with defaults
+ * Executes an asynchronous function with a simple linear retry strategy
  */
-export function loadConfig(path: string): AppConfig {
-  try {
-    if (!fs.existsSync(path)) {
-      return DEFAULT_CONFIG;
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (attempt < options.maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+      }
     }
-
-    const fileContent = fs.readFileSync(path, 'utf-8');
-    const userConfig: Partial<AppConfig> = JSON.parse(fileContent);
-
-    return {
-      ...DEFAULT_CONFIG,
-      ...userConfig
-    };
-  } catch (error) {
-    console.error(`Failed to load config from ${path}, using defaults:`, error);
-    return DEFAULT_CONFIG;
   }
+
+  throw lastError;
 }
 
 /**
- * Validates config object structure
+ * Helper to pause execution for a given duration
  */
-export function isValidConfig(config: any): config is AppConfig {
-  return (
-    typeof config.port === 'number' &&
-    typeof config.host === 'string' &&
-    typeof config.debug === 'boolean'
-  );
-}
+export const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
