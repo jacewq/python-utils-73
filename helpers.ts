@@ -1,33 +1,43 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
+export class PythonUtilsError extends Error {
+  constructor(public message: string, public code: string) {
+    super(message);
+    this.name = 'PythonUtilsError';
+  }
 }
 
 /**
- * Executes an asynchronous function with a simple linear retry strategy
+ * Safely parses input data with comprehensive error handling
  */
-export async function withRetry<T>(
-  fn: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-      if (attempt < options.maxAttempts) {
-        await new Promise((resolve) => setTimeout(resolve, options.delayMs));
-      }
-    }
+export function safeParse(data: unknown): Record<string, any> {
+  if (data === null || typeof data !== 'object') {
+    throw new PythonUtilsError('Invalid data type: expected object', 'ERR_INVALID_TYPE');
   }
 
-  throw lastError;
+  try {
+    return data as Record<string, any>;
+  } catch (err) {
+    throw new PythonUtilsError('Failed to parse input object', 'ERR_PARSE_FAILURE');
+  }
 }
 
 /**
- * Helper to pause execution for a given duration
+ * Executes a function with a fallback for edge case failures
  */
-export const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+export function withFallback<T>(fn: () => T, fallback: T): T {
+  try {
+    return fn();
+  } catch (error) {
+    console.error('Operation failed, returning fallback:', error);
+    return fallback;
+  }
+}
+
+/**
+ * Ensures array input is valid before processing
+ */
+export function validateArray<T>(arr: unknown): T[] {
+  if (!Array.isArray(arr)) {
+    return [];
+  }
+  return arr as T[];
+}
