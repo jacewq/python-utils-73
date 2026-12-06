@@ -1,41 +1,32 @@
-/**
- * Safe execution of Python script utility operations
- */
-
-export class PythonUtilsError extends Error {
-  constructor(public message: string, public code: string) {
-    super(message);
-    this.name = 'PythonUtilsError';
-  }
+export interface ProcessingConfig {
+  id: string;
+  value: number;
+  enabled: boolean;
 }
 
-export const safeParsePythonOutput = (output: string): Record<string, unknown> => {
-  if (!output || typeof output !== 'string') {
-    throw new PythonUtilsError('Empty or invalid output received', 'ERR_EMPTY_OUTPUT');
-  }
-
-  try {
-    return JSON.parse(output);
-  } catch (err) {
-    throw new PythonUtilsError('Failed to parse Python JSON string', 'ERR_PARSE_FAILURE');
-  }
-};
-
-export const validateResourcePath = (path: string): string => {
-  const normalized = path.trim();
-  if (normalized.includes('..') || normalized.startsWith('/')) {
-    throw new PythonUtilsError('Illegal path traversal attempt', 'ERR_INVALID_PATH');
-  }
-  return normalized;
-};
-
-export const executeWithTimeout = async <T>(
-  promise: Promise<T>,
-  ms: number
-): Promise<T> => {
-  const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new PythonUtilsError('Operation timed out', 'ERR_TIMEOUT')), ms)
+export const validateConfig = (item: unknown): item is ProcessingConfig => {
+  if (typeof item !== 'object' || item === null) return false;
+  const { id, value, enabled } = item as any;
+  return (
+    typeof id === 'string' &&
+    typeof value === 'number' &&
+    typeof enabled === 'boolean'
   );
+};
 
-  return Promise.race([promise, timeout]);
+export const processData = (items: unknown[]): void => {
+  for (const item of items) {
+    if (!validateConfig(item)) {
+      console.warn('Skipping invalid configuration record');
+      continue;
+    }
+
+    if (item.enabled) {
+      console.log(`Processing item ${item.id} with value ${item.value}`);
+    }
+  }
+};
+
+export const sanitizeInput = (input: unknown[]): unknown[] => {
+  return input.filter((i): i is ProcessingConfig => validateConfig(i));
 };
