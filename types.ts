@@ -1,35 +1,49 @@
-export interface ProcessedResult {
-  status: 'success' | 'error';
-  data?: any;
-  error?: string;
+/**
+ * Core interface definitions for data handling
+ */
+
+export interface DataPacket<T = unknown> {
+  id: string;
+  payload: T;
+  timestamp: number;
+  metadata?: Record<string, string | number>;
 }
 
-export interface InputConfig {
-  id: string;
-  value: unknown;
+export type DataTransformer<T, R> = (input: T) => R;
+
+export interface ValidationResult {
+  isValid: boolean;
+  errors: string[];
 }
 
 /**
- * Validates input shape and types before processing
+ * Generic collection wrapper for API responses
  */
-export function validateInput(input: unknown): input is InputConfig {
-  if (typeof input !== 'object' || input === null) return false;
-  
-  const { id, value } = input as any;
-  return typeof id === 'string' && id.length > 0 && value !== undefined;
+export interface DataCollection<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
-export function processLoop(inputs: unknown[]): ProcessedResult[] {
-  return inputs.map((item) => {
-    if (!validateInput(item)) {
-      return { status: 'error', error: 'invalid input structure' };
-    }
+export type Nullable<T> = T | null | undefined;
 
-    try {
-      // simulate core business logic
-      return { status: 'success', data: `processed_${item.id}` };
-    } catch (e) {
-      return { status: 'error', error: String(e) };
-    }
-  });
+export type DeepPartial<T> = {
+  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
+};
+
+/**
+ * Utility for asserting non-nullable types
+ */
+export function isDefined<T>(val: Nullable<T>): val is T {
+  return val !== null && val !== undefined;
+}
+
+/**
+ * Configuration for data processing streams
+ */
+export interface StreamOptions {
+  batchSize: number;
+  parallel: boolean;
+  retryCount: number;
 }
