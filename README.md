@@ -1,44 +1,49 @@
 # python-utils-73
 
-A high-performance utility library designed to bridge common gaps in TypeScript development. This package provides robust, type-safe helpers for data transformation, object manipulation, and asynchronous workflows.
+A robust collection of TypeScript utility functions designed to streamline common data processing and validation tasks. This library bridges the gap between complex runtime requirements and type-safe development patterns.
 
 ## Features
 
-*   **Deep Object Diffing:** Effortlessly track state changes with recursive object comparison and patch generation.
-*   **Safe Async Queue:** Execute promise-based tasks with configurable concurrency limits and automatic retry logic.
-*   **Type-Guarded Parsing:** Validate and sanitize complex JSON structures using lightweight runtime schemas.
-*   **Time-Series Aggregation:** Efficiently bucket and normalize timestamped data points for analytics dashboard integration.
+*   **Type-Safe Sanitization**: Advanced string and object sanitization methods to clean input data without losing TypeScript schema integrity.
+*   **Performance-First Utilities**: Highly optimized helper functions for deep merging objects and debouncing events in browser-based environments.
+*   **Zero-Dependency Core**: Built entirely with native TypeScript, ensuring a lightweight footprint and no hidden vulnerability risks for your projects.
+*   **Extended Date/Time Parsers**: Simplified API wrappers for complex ISO-8601 formatting and cross-timezone comparison operations.
 
 ## Installation
 
-Install the package via npm or yarn:
+Install the package via npm:
 
 ```bash
 npm install python-utils-73
-# or
+```
+
+Or using yarn:
+
+```bash
 yarn add python-utils-73
 ```
 
 ## Usage
 
+Import the utilities directly into your TypeScript files to handle common runtime tasks with full type support:
+
 ```typescript
-import { asyncQueue, diffObjects } from 'python-utils-73';
+import { sanitizeObject, debounce } from 'python-utils-73';
 
-// 1. Efficiently compare state changes
-const oldState = { user: { id: 1, name: 'Alice' } };
-const newState = { user: { id: 1, name: 'Bob' } };
-const changes = diffObjects(oldState, newState); // { 'user.name': 'Bob' }
+const rawData = { name: '  John Doe  ', age: 30 };
+const cleanData = sanitizeObject(rawData);
 
-// 2. Manage concurrent operations
-const queue = asyncQueue({ concurrency: 2 });
-queue.add(async () => {
-  const data = await fetchData('/api/endpoint');
-  console.log(data);
-});
+console.log(cleanData); // { name: 'John Doe', age: 30 }
+
+const handleResize = debounce(() => {
+  console.log('Window resized!');
+}, 250);
+
+window.addEventListener('resize', handleResize);
 ```
 
 ## License
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+Distributed under the MIT License. See `LICENSE` for more information.
