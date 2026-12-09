@@ -1,43 +1,44 @@
-export class PythonUtilsError extends Error {
-  constructor(public message: string, public code: string) {
-    super(message);
-    this.name = 'PythonUtilsError';
-  }
+import * as fs from 'fs';
+import * as path from 'path';
+
+interface AppConfig {
+  host: string;
+  port: number;
+  debug: boolean;
 }
 
-/**
- * Safely parses input data with comprehensive error handling
- */
-export function safeParse(data: unknown): Record<string, any> {
-  if (data === null || typeof data !== 'object') {
-    throw new PythonUtilsError('Invalid data type: expected object', 'ERR_INVALID_TYPE');
-  }
-
-  try {
-    return data as Record<string, any>;
-  } catch (err) {
-    throw new PythonUtilsError('Failed to parse input object', 'ERR_PARSE_FAILURE');
-  }
-}
+const DEFAULT_CONFIG: AppConfig = {
+  host: 'localhost',
+  port: 8080,
+  debug: false,
+};
 
 /**
- * Executes a function with a fallback for edge case failures
+ * Loads configuration from a JSON file, falling back to defaults
+ * if the file is missing or contains invalid syntax.
  */
-export function withFallback<T>(fn: () => T, fallback: T): T {
+export function loadConfig(configPath: string): AppConfig {
   try {
-    return fn();
+    if (!fs.existsSync(configPath)) {
+      return { ...DEFAULT_CONFIG };
+    }
+
+    const fileContent = fs.readFileSync(configPath, 'utf-8');
+    const parsed: Partial<AppConfig> = JSON.parse(fileContent);
+
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed,
+    };
   } catch (error) {
-    console.error('Operation failed, returning fallback:', error);
-    return fallback;
+    console.error(`Failed to load config at ${configPath}, using defaults:`, error);
+    return { ...DEFAULT_CONFIG };
   }
 }
 
 /**
- * Ensures array input is valid before processing
+ * Resolves configuration path relative to the process directory
  */
-export function validateArray<T>(arr: unknown): T[] {
-  if (!Array.isArray(arr)) {
-    return [];
-  }
-  return arr as T[];
-}
+export const getResolvedConfigPath = (fileName: string): string => {
+  return path.resolve(process.cwd(), fileName);
+};
