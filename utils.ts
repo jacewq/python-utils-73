@@ -1,32 +1,31 @@
-export interface ProcessingConfig {
-  id: string;
-  value: number;
-  enabled: boolean;
+export interface RetryOptions {
+  maxAttempts: number;
+  delayMs: number;
 }
 
-export const validateConfig = (item: unknown): item is ProcessingConfig => {
-  if (typeof item !== 'object' || item === null) return false;
-  const { id, value, enabled } = item as any;
-  return (
-    typeof id === 'string' &&
-    typeof value === 'number' &&
-    typeof enabled === 'boolean'
-  );
-};
+/**
+ * Retries an asynchronous operation with a linear backoff.
+ */
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
+): Promise<T> {
+  let lastError: Error | unknown;
 
-export const processData = (items: unknown[]): void => {
-  for (const item of items) {
-    if (!validateConfig(item)) {
-      console.warn('Skipping invalid configuration record');
-      continue;
-    }
+  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (err) {
+      lastError = err;
+      if (attempt === options.maxAttempts) break;
 
-    if (item.enabled) {
-      console.log(`Processing item ${item.id} with value ${item.value}`);
+      await new Promise((resolve) => 
+        setTimeout(resolve, options.delayMs * attempt)
+      );
     }
   }
-};
 
-export const sanitizeInput = (input: unknown[]): unknown[] => {
-  return input.filter((i): i is ProcessingConfig => validateConfig(i));
-};
+  throw lastError instanceof Error 
+    ? lastError 
+    : new Error(`Operation failed after ${options.maxAttempts} attempts: ${String(lastError)}`);
+}
