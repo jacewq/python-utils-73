@@ -1,44 +1,50 @@
-import * as fs from 'fs';
-import * as path from 'path';
+/**
+ * Utility functions for common data manipulation tasks
+ * within the python-utils-73 project.
+ */
 
-interface AppConfig {
-  host: string;
-  port: number;
-  debug: boolean;
-}
-
-const DEFAULT_CONFIG: AppConfig = {
-  host: 'localhost',
-  port: 8080,
-  debug: false,
-};
+export type Nullable<T> = T | null | undefined;
 
 /**
- * Loads configuration from a JSON file, falling back to defaults
- * if the file is missing or contains invalid syntax.
+ * Safely parses a JSON string or returns the default value
  */
-export function loadConfig(configPath: string): AppConfig {
+export function safeJsonParse<T>(input: string, defaultValue: T): T {
   try {
-    if (!fs.existsSync(configPath)) {
-      return { ...DEFAULT_CONFIG };
-    }
-
-    const fileContent = fs.readFileSync(configPath, 'utf-8');
-    const parsed: Partial<AppConfig> = JSON.parse(fileContent);
-
-    return {
-      ...DEFAULT_CONFIG,
-      ...parsed,
-    };
-  } catch (error) {
-    console.error(`Failed to load config at ${configPath}, using defaults:`, error);
-    return { ...DEFAULT_CONFIG };
+    return JSON.parse(input) as T;
+  } catch {
+    return defaultValue;
   }
 }
 
 /**
- * Resolves configuration path relative to the process directory
+ * Removes undefined and null values from an object
  */
-export const getResolvedConfigPath = (fileName: string): string => {
-  return path.resolve(process.cwd(), fileName);
-};
+export function stripEmptyValues<T extends Record<string, any>>(obj: T): Partial<T> {
+  const result: any = {};
+  for (const key in obj) {
+    if (obj[key] !== null && obj[key] !== undefined) {
+      result[key] = obj[key];
+    }
+  }
+  return result;
+}
+
+/**
+ * Groups an array of objects by a specific key
+ */
+export function groupBy<T extends Record<string, any>>(array: T[], key: keyof T): Record<string, T[]> {
+  return array.reduce((acc, item) => {
+    const group = String(item[key]);
+    if (!acc[group]) {
+      acc[group] = [];
+    }
+    acc[group].push(item);
+    return acc;
+  }, {} as Record<string, T[]>);
+}
+
+/**
+ * Pauses execution for a specified duration
+ */
+export const sleep = (ms: number): Promise<void> => 
+  new Promise((resolve) => setTimeout(resolve, ms));
