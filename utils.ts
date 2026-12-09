@@ -1,31 +1,42 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
+export interface ProcessInput {
+  id: string;
+  payload: Record<string, unknown>;
+  timestamp: number;
 }
 
 /**
- * Retries an asynchronous operation with a linear backoff.
+ * Validates the input structure before processing.
+ * Ensures essential fields exist and types are correct.
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: Error | unknown;
+export function validateInput(data: unknown): data is ProcessInput {
+  if (typeof data !== 'object' || data === null) return false;
 
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+  const input = data as Record<string, unknown>;
+
+  return (
+    typeof input.id === 'string' &&
+    input.id.length > 0 &&
+    typeof input.payload === 'object' &&
+    input.payload !== null &&
+    typeof input.timestamp === 'number' &&
+    input.timestamp > 0
+  );
+}
+
+/**
+ * Main processing loop with input sanitization
+ */
+export function processBatch(inputs: unknown[]): void {
+  for (const item of inputs) {
+    if (!validateInput(item)) {
+      console.error('Invalid input encountered, skipping item');
+      continue;
+    }
+
     try {
-      return await operation();
-    } catch (err) {
-      lastError = err;
-      if (attempt === options.maxAttempts) break;
-
-      await new Promise((resolve) => 
-        setTimeout(resolve, options.delayMs * attempt)
-      );
+      console.log(`Processing entity: ${item.id}`);
+    } catch (error) {
+      console.error(`Execution failed for ${item.id}:`, error);
     }
   }
-
-  throw lastError instanceof Error 
-    ? lastError 
-    : new Error(`Operation failed after ${options.maxAttempts} attempts: ${String(lastError)}`);
 }
