@@ -1,50 +1,36 @@
-/**
- * Utility functions for common data manipulation tasks
- * within the python-utils-73 project.
- */
+import * as fs from 'fs';
+import * as path from 'path';
 
-export type Nullable<T> = T | null | undefined;
+interface LoggerConfig {
+  logDir: string;
+  maxSize: number;
+  maxFiles: number;
+}
 
-/**
- * Safely parses a JSON string or returns the default value
- */
-export function safeJsonParse<T>(input: string, defaultValue: T): T {
-  try {
-    return JSON.parse(input) as T;
-  } catch {
-    return defaultValue;
+export const setupLogger = (config: LoggerConfig) => {
+  if (!fs.existsSync(config.logDir)) {
+    fs.mkdirSync(config.logDir, { recursive: true });
   }
-}
 
-/**
- * Removes undefined and null values from an object
- */
-export function stripEmptyValues<T extends Record<string, any>>(obj: T): Partial<T> {
-  const result: any = {};
-  for (const key in obj) {
-    if (obj[key] !== null && obj[key] !== undefined) {
-      result[key] = obj[key];
+  const logPath = path.join(config.logDir, 'app.log');
+
+  const rotateLogs = () => {
+    if (fs.existsSync(logPath) && fs.statSync(logPath).size > config.maxSize) {
+      for (let i = config.maxFiles - 1; i >= 0; i--) {
+        const oldFile = i === 0 ? logPath : `${logPath}.${i}`;
+        const newFile = `${logPath}.${i + 1}`;
+        if (fs.existsSync(oldFile)) {
+          if (i === config.maxFiles - 1) fs.unlinkSync(oldFile);
+          else fs.renameSync(oldFile, newFile);
+        }
+      }
     }
-  }
-  return result;
-}
+  };
 
-/**
- * Groups an array of objects by a specific key
- */
-export function groupBy<T extends Record<string, any>>(array: T[], key: keyof T): Record<string, T[]> {
-  return array.reduce((acc, item) => {
-    const group = String(item[key]);
-    if (!acc[group]) {
-      acc[group] = [];
-    }
-    acc[group].push(item);
-    return acc;
-  }, {} as Record<string, T[]>);
-}
-
-/**
- * Pauses execution for a specified duration
- */
-export const sleep = (ms: number): Promise<void> => 
-  new Promise((resolve) => setTimeout(resolve, ms));
+  return (message: string) => {
+    rotateLogs();
+    const timestamp = new Date().toISOString();
+    const entry = `[${timestamp}] ${message}\n`;
+    fs.appendFileSync(logPath, entry);
+  };
+};
