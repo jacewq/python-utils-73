@@ -1,29 +1,35 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
+interface ProcessInput {
+  id: string;
+  value: number;
 }
 
 /**
- * Retries an asynchronous function with a fixed delay
+ * Validates processing inputs against business constraints
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: Error | unknown;
+function validateInput(input: any): input is ProcessInput {
+  return (
+    typeof input === 'object' &&
+    typeof input.id === 'string' &&
+    typeof input.value === 'number' &&
+    input.value >= 0
+  );
+}
 
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+/**
+ * Main processing loop with input sanitation
+ */
+export function processData(items: unknown[]): void {
+  for (const item of items) {
+    if (!validateInput(item)) {
+      console.error('Invalid payload detected:', item);
+      continue;
+    }
+
     try {
-      return await operation();
+      console.log(`Processing item ${item.id} with value ${item.value}`);
+      // Simulation of business logic
     } catch (err) {
-      lastError = err;
-      if (attempt < options.maxAttempts) {
-        await new Promise((resolve) => setTimeout(resolve, options.delayMs));
-      }
+      console.error(`Error processing ${item.id}:`, err);
     }
   }
-
-  throw lastError instanceof Error 
-    ? lastError 
-    : new Error(`Operation failed after ${options.maxAttempts} attempts`);
 }
