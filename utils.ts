@@ -1,45 +1,28 @@
-export interface PythonProcessResult {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
+export interface RetryOptions {
+  maxAttempts: number;
+  backoffMs: number;
 }
 
 /**
- * Cleans up temporary artifacts from python execution
+ * Executes a function with exponential backoff retry logic.
  */
-export const cleanupTemporaryFiles = (filePaths: string[]): void => {
-  const fs = require('fs');
-  filePaths.forEach((path) => {
-    if (fs.existsSync(path)) {
-      fs.unlinkSync(path);
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  options: RetryOptions = { maxAttempts: 3, backoffMs: 1000 }
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (attempt === options.maxAttempts) break;
+
+      const delay = options.backoffMs * Math.pow(2, attempt - 1);
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
-  });
-};
+  }
 
-/**
- * Formats python execution results into a consistent object
- */
-export const formatExecutionResult = (
-  code: number,
-  out: Buffer | string,
-  err: Buffer | string
-): PythonProcessResult => ({
-  exitCode: code,
-  stdout: out.toString(),
-  stderr: err.toString(),
-});
-
-/**
- * Validates that the provided path contains a valid python script
- */
-export const isValidPythonFile = (path: string): boolean => {
-  return path.endsWith('.py');
-};
-
-/**
- * Centralized logger for python utility operations
- */
-export const logOperation = (msg: string): void => {
-  const timestamp = new Date().toISOString();
-  console.log(`[python-utils-73][${timestamp}] ${msg}`);
-};
+  throw lastError;
+}
