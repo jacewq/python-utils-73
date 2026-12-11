@@ -1,34 +1,45 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
-  backoffFactor?: number;
+export interface PythonProcessResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
 }
 
 /**
- * Executes a network operation with configurable exponential backoff.
+ * Cleans up temporary artifacts from python execution
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions
-): Promise<T> {
-  let { maxAttempts, delayMs, backoffFactor = 1 } = options;
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      lastError = error;
-
-      if (attempt === maxAttempts) break;
-
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-      delayMs *= backoffFactor;
+export const cleanupTemporaryFiles = (filePaths: string[]): void => {
+  const fs = require('fs');
+  filePaths.forEach((path) => {
+    if (fs.existsSync(path)) {
+      fs.unlinkSync(path);
     }
-  }
+  });
+};
 
-  throw lastError;
-}
+/**
+ * Formats python execution results into a consistent object
+ */
+export const formatExecutionResult = (
+  code: number,
+  out: Buffer | string,
+  err: Buffer | string
+): PythonProcessResult => ({
+  exitCode: code,
+  stdout: out.toString(),
+  stderr: err.toString(),
+});
 
-export const delay = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Validates that the provided path contains a valid python script
+ */
+export const isValidPythonFile = (path: string): boolean => {
+  return path.endsWith('.py');
+};
+
+/**
+ * Centralized logger for python utility operations
+ */
+export const logOperation = (msg: string): void => {
+  const timestamp = new Date().toISOString();
+  console.log(`[python-utils-73][${timestamp}] ${msg}`);
+};
