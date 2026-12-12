@@ -1,57 +1,37 @@
-import * as fs from 'fs';
-import * as path from 'path';
-
-export interface LoggerOptions {
-    logDir: string;
-    maxSizeMB: number;
-    maxFiles: number;
+export class PythonUtilsError extends Error {
+  constructor(message: string, public readonly code: string) {
+    super(message);
+    this.name = 'PythonUtilsError';
+  }
 }
 
-export class RotatingLogger {
-    private logFilePath: string;
-    private maxSize: number;
-    private maxFiles: number;
-
-    constructor(options: LoggerOptions) {
-        this.logFilePath = path.join(options.logDir, 'app.log');
-        this.maxSize = options.maxSizeMB * 1024 * 1024;
-        this.maxFiles = options.maxFiles;
-        
-        if (!fs.existsSync(options.logDir)) {
-            fs.mkdirSync(options.logDir, { recursive: true });
-        }
+/**
+ * Safely parses input data with comprehensive error handling
+ */
+export function safeParseJson<T>(data: string): T | null {
+  try {
+    if (typeof data !== 'string' || data.trim().length === 0) {
+      return null;
     }
+    return JSON.parse(data) as T;
+  } catch (error) {
+    console.error('Failed to parse input data:', error);
+    return null;
+  }
+}
 
-    public log(message: string): void {
-        const timestamp = new Date().toISOString();
-        const logEntry = `[${timestamp}] ${message}\n`;
-        
-        this.rotateIfNeeded();
-        fs.appendFileSync(this.logFilePath, logEntry, 'utf8');
+/**
+ * Executes a function with a built-in safety wrapper for niche Python-like data conversions
+ */
+export async function executeSafe<T>(task: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await task();
+  } catch (err) {
+    if (err instanceof Error) {
+      console.error(`Task execution failed: ${err.message}`);
+    } else {
+      console.error('Unknown critical task error occurred');
     }
-
-    private rotateIfNeeded(): void {
-        if (!fs.existsSync(this.logFilePath)) {
-            return;
-        }
-
-        const stats = fs.statSync(this.logFilePath);
-        if (stats.size < this.maxSize) {
-            return;
-        }
-
-        for (let i = this.maxFiles - 1; i >= 1; i--) {
-            const current = `${this.logFilePath}.${i}`;
-            const next = `${this.logFilePath}.${i + 1}`;
-            if (fs.existsSync(current)) {
-                if (i === this.maxFiles - 1) {
-                    fs.unlinkSync(current);
-                } else {
-                    fs.renameSync(current, next);
-                }
-            }
-        }
-
-        fs.renameSync(this.logFilePath, `${this.logFilePath}.1`);
-    }
+    return fallback;
+  }
 }
