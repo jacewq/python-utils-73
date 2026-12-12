@@ -1,35 +1,38 @@
-interface ProcessInput {
-  id: string;
-  value: number;
+interface ServiceResult<T> {
+  data: T | null;
+  error: Error | null;
 }
 
-/**
- * Validates processing inputs against business constraints
- */
-function validateInput(input: any): input is ProcessInput {
-  return (
-    typeof input === 'object' &&
-    typeof input.id === 'string' &&
-    typeof input.value === 'number' &&
-    input.value >= 0
-  );
-}
+export class PythonProcessService {
+  private readonly timeout: number = 5000;
 
-/**
- * Main processing loop with input sanitation
- */
-export function processData(items: unknown[]): void {
-  for (const item of items) {
-    if (!validateInput(item)) {
-      console.error('Invalid payload detected:', item);
-      continue;
-    }
-
+  async executeScript(path: string, args: string[]): Promise<ServiceResult<string>> {
     try {
-      console.log(`Processing item ${item.id} with value ${item.value}`);
-      // Simulation of business logic
+      const response = await this.runCommand('python3', [path, ...args]);
+      return { data: response, error: null };
     } catch (err) {
-      console.error(`Error processing ${item.id}:`, err);
+      return { data: null, error: err instanceof Error ? err : new Error('Unknown error') };
     }
   }
+
+  private runCommand(cmd: string, args: string[]): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const { spawn } = require('child_process');
+      const child = spawn(cmd, args);
+      let output = '';
+
+      child.stdout.on('data', (data: Buffer) => { output += data.toString(); });
+      child.on('close', (code: number) => {
+        if (code === 0) resolve(output);
+        else reject(new Error(`Process exited with code ${code}`));
+      });
+      
+      setTimeout(() => {
+        child.kill();
+        reject(new Error('Process timed out'));
+      }, this.timeout);
+    });
+  }
 }
+
+export const pythonService = new PythonProcessService();
