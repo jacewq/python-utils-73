@@ -1,29 +1,39 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
+export interface ProcessResult {
+  success: boolean;
+  output: string;
+  timestamp: number;
 }
 
 /**
- * Executes an asynchronous task with exponential backoff retry logic.
+ * sanitizes input strings by stripping control characters
  */
-export async function withRetry<T>(
-  task: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: any;
+export const sanitizeInput = (input: string): string => {
+  return input.replace(/[\x00-\x1F\x7F-\x9F]/g, '');
+};
 
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
-    try {
-      return await task();
-    } catch (error) {
-      lastError = error;
+/**
+ * formats execution output with metadata
+ */
+export const formatProcessOutput = (data: string): ProcessResult => {
+  return {
+    success: true,
+    output: data.trim(),
+    timestamp: Date.now()
+  };
+};
 
-      if (attempt < options.maxAttempts) {
-        const backoff = options.delayMs * Math.pow(2, attempt - 1);
-        await new Promise((resolve) => setTimeout(resolve, backoff));
-      }
-    }
-  }
+/**
+ * validates utility configurations
+ */
+export const validateConfig = (config: Record<string, any>): boolean => {
+  return config !== null && typeof config === 'object' && Object.keys(config).length > 0;
+};
 
-  throw lastError;
-}
+/**
+ * executes cleanup tasks for environment resources
+ */
+export const cleanupResources = (resourceList: string[]): void => {
+  resourceList.forEach((res) => {
+    console.log(`cleaning up resource: ${res}`);
+  });
+};
