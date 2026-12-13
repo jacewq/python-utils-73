@@ -1,39 +1,60 @@
-/**
- * Service layer cleanup and reorganization for python-utils-73.
- */
-
-export interface ServiceConfig {
-    readonly timeout: number;
-    readonly retries: number;
-    readonly debug: boolean;
+interface ProcessingTask {
+  id: string;
+  payload: any;
+  priority: number;
 }
 
-export class BaseService {
-    protected config: ServiceConfig;
-
-    constructor(config: ServiceConfig) {
-        this.config = config;
-    }
-
-    protected logOperation(message: string): void {
-        if (this.config.debug) {
-            console.log(`[ServiceDebug] ${message}`);
-        }
-    }
+interface ValidationResult {
+  isValid: boolean;
+  error?: string;
 }
 
-export class DataCleanupService extends BaseService {
-    public async clean(data: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
-        this.logOperation(`Starting cleanup of ${data.length} records`);
-        
-        return data.map(item => {
-            const cleaned: Record<string, unknown> = {};
-            for (const [key, value] of Object.entries(item)) {
-                if (value !== null && value !== undefined) {
-                    cleaned[key.trim()] = value;
-                }
-            }
-            return cleaned;
-        });
+export class DataProcessingService {
+  /**
+   * Validates individual task objects before execution
+   */
+  private validateTask(task: ProcessingTask): ValidationResult {
+    if (!task.id || typeof task.id !== 'string') {
+      return { isValid: false, error: 'invalid or missing task identifier' };
     }
+    if (task.payload === undefined || task.payload === null) {
+      return { isValid: false, error: 'payload data cannot be null' };
+    }
+    if (typeof task.priority !== 'number' || task.priority < 0) {
+      return { isValid: false, error: 'priority must be a positive number' };
+    }
+    return { isValid: true };
+  }
+
+  /**
+   * Main processing loop with integrated input validation
+   */
+  public async runQueue(tasks: ProcessingTask[]): Promise<number> {
+    let processedCount = 0;
+
+    for (const task of tasks) {
+      const validation = this.validateTask(task);
+
+      if (!validation.isValid) {
+        console.warn(`Validation failed: ${validation.error}`);
+        continue;
+      }
+
+      try {
+        this.performOperation(task);
+        processedCount++;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        console.error(`Task ${task.id} failed: ${message}`);
+      }
+    }
+
+    return processedCount;
+  }
+
+  private performOperation(task: ProcessingTask): void {
+    // Simulation of utility execution within the pipeline
+    const timestamp = new Date().toISOString();
+    console.log(`[${timestamp}] processing node: ${task.id}`);
+  }
 }
