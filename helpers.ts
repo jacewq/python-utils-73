@@ -1,43 +1,31 @@
-export type MemoizedFunction<T extends any[], R> = (...args: T) => R;
-
 /**
- * Optimized memoization helper using a Map for O(1) lookups.
- * Limits cache size to prevent memory leaks.
+ * Utility functions for common string and array operations
  */
-export function memoize<T extends any[], R>(fn: (...args: T) => R, limit: number = 100): MemoizedFunction<T, R> {
-  const cache = new Map<string, R>();
-  const keys: string[] = [];
 
-  return (...args: T): R => {
-    const key = JSON.stringify(args);
+export const chunkArray = <T>(array: T[], size: number): T[][] => {
+  return Array.from({ length: Math.ceil(array.length / size) }, (_, i) =>
+    array.slice(i * size, i * size + size)
+  );
+};
 
-    if (cache.has(key)) {
-      return cache.get(key)!;
-    }
+export const slugify = (text: string): string => {
+  return text
+    .toString()
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/[^\w-]+/g, '')
+    .replace(/--+/g, '-');
+};
 
-    const result = fn(...args);
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+};
 
-    if (cache.size >= limit) {
-      const oldestKey = keys.shift();
-      if (oldestKey) cache.delete(oldestKey);
-    }
+export const getOrElse = <T>(value: T | null | undefined, defaultValue: T): T => {
+  return value ?? defaultValue;
+};
 
-    cache.set(key, result);
-    keys.push(key);
-
-    return result;
-  };
-}
-
-/**
- * Batch processor for high-frequency utility execution
- */
-export async function batchProcess<T, R>(items: T[], processor: (batch: T[]) => Promise<R[]>, size: number = 50): Promise<R[]> {
-  const results: R[] = [];
-  for (let i = 0; i < items.length; i += size) {
-    const batch = items.slice(i, i + size);
-    const output = await processor(batch);
-    results.push(...output);
-  }
-  return results;
-}
+export const isDefined = <T>(value: T | null | undefined): value is T => {
+  return value !== null && value !== undefined;
+};
