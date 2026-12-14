@@ -1,45 +1,40 @@
-export const memoize = <T, R>(fn: (arg: T) => R): ((arg: T) => R) => {
-  const cache = new Map<T, R>();
-  return (arg: T): R => {
-    if (cache.has(arg)) {
-      return cache.get(arg)!;
+export type Processor<T> = (item: T) => T;
+
+/**
+ * Optimized batch processing utility using memoization
+ * to prevent redundant calculations on repeated inputs.
+ */
+export function memoizeBatchProcessor<T>(processor: Processor<T>): Processor<T> {
+  const cache = new Map<string, T>();
+
+  return (item: T): T => {
+    const key = JSON.stringify(item);
+    if (cache.has(key)) {
+      return cache.get(key)!;
     }
-    const result = fn(arg);
-    cache.set(arg, result);
+
+    const result = processor(item);
+    cache.set(key, result);
+
+    if (cache.size > 1000) {
+      const firstKey = cache.keys().next().value;
+      cache.delete(firstKey);
+    }
+
     return result;
   };
-};
+}
 
-export const batchProcess = async <T, R>(
-  items: T[],
-  processor: (item: T) => Promise<R>,
-  concurrency: number = 5
-): Promise<R[]> => {
-  const results: R[] = [];
-  let index = 0;
+/**
+ * Efficient chunking of large arrays to avoid memory pressure
+ */
+export function* chunkArray<T>(array: T[], size: number): Generator<T[]> {
+  for (let i = 0; i < array.length; i += size) {
+    yield array.slice(i, i + size);
+  }
+}
 
-  const execute = async () => {
-    while (index < items.length) {
-      const currentIndex = index++;
-      results[currentIndex] = await processor(items[currentIndex]);
-    }
-  };
-
-  const workers = Array(Math.min(concurrency, items.length))
-    .fill(null)
-    .map(execute);
-
-  await Promise.all(workers);
-  return results;
-};
-
-export const debounce = <T extends (...args: any[]) => void>(
-  func: T,
-  wait: number
-): ((...args: Parameters<T>) => void) => {
-  let timeout: ReturnType<typeof setTimeout> | null = null;
-  return (...args: Parameters<T>) => {
-    if (timeout) clearTimeout(timeout);
-    timeout = setTimeout(() => func(...args), wait);
-  };
+export const runOptimizedPipeline = <T>(items: T[], processor: Processor<T>): T[] => {
+  const memoized = memoizeBatchProcessor(processor);
+  return items.map(memoized);
 };
