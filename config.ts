@@ -1,40 +1,48 @@
 export interface AppConfig {
-  maxRetries: number;
-  timeoutMs: number;
-  endpoint: string;
+  port: number;
+  host: string;
+  debug: boolean;
+  timeout: number;
+  logLevel: 'debug' | 'info' | 'warn' | 'error';
 }
 
-export const validateConfig = (config: unknown): AppConfig => {
-  if (typeof config !== 'object' || config === null) {
-    throw new Error('Configuration must be a valid object');
-  }
-
-  const c = config as Record<string, unknown>;
-
-  if (typeof c.maxRetries !== 'number' || c.maxRetries < 0) {
-    throw new Error('Invalid maxRetries: must be a positive integer');
-  }
-
-  if (typeof c.timeoutMs !== 'number' || c.timeoutMs <= 0) {
-    throw new Error('Invalid timeoutMs: must be a positive duration');
-  }
-
-  if (typeof c.endpoint !== 'string' || c.endpoint.length === 0) {
-    throw new Error('Invalid endpoint: must be a non-empty string');
-  }
-
-  return {
-    maxRetries: c.maxRetries,
-    timeoutMs: c.timeoutMs,
-    endpoint: c.endpoint
-  };
+const DEFAULT_CONFIG: AppConfig = {
+  port: 8080,
+  host: 'localhost',
+  debug: false,
+  timeout: 3000,
+  logLevel: 'info',
 };
 
-export const safeLoadConfig = (input: unknown): AppConfig | null => {
-  try {
-    return validateConfig(input);
-  } catch (error) {
-    console.error('Configuration validation failure:', error);
-    return null;
+/**
+ * Merges user-provided overrides with system defaults.
+ * Checks for environment variables as high-priority overrides.
+ */
+export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
+  const config = { ...DEFAULT_CONFIG, ...overrides };
+
+  // Check for Node.js process environment variables
+  if (typeof process !== 'undefined' && process.env) {
+    const { APP_PORT, APP_HOST, APP_DEBUG } = process.env;
+
+    if (APP_PORT) {
+      const parsedPort = parseInt(APP_PORT, 10);
+      if (!isNaN(parsedPort)) config.port = parsedPort;
+    }
+
+    if (APP_HOST) {
+      config.host = APP_HOST;
+    }
+
+    if (APP_DEBUG) {
+      config.debug = APP_DEBUG.toLowerCase() === 'true';
+    }
   }
-};
+
+  return config;
+}
+
+/**
+ * Static application configuration instance exported for general use.
+ */
+export const appConfig = loadConfig();
