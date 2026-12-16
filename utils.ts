@@ -1,40 +1,49 @@
-export type Processor<T> = (item: T) => T;
-
-/**
- * Optimized batch processing utility using memoization
- * to prevent redundant calculations on repeated inputs.
- */
-export function memoizeBatchProcessor<T>(processor: Processor<T>): Processor<T> {
-  const cache = new Map<string, T>();
-
-  return (item: T): T => {
-    const key = JSON.stringify(item);
-    if (cache.has(key)) {
-      return cache.get(key)!;
-    }
-
-    const result = processor(item);
-    cache.set(key, result);
-
-    if (cache.size > 1000) {
-      const firstKey = cache.keys().next().value;
-      cache.delete(firstKey);
-    }
-
-    return result;
-  };
+export interface RetryOptions {
+  retries: number;
+  delay: number;
+  factor?: number;
 }
 
 /**
- * Efficient chunking of large arrays to avoid memory pressure
+ * Retries an asynchronous operation with an exponential backoff strategy.
+ * Ideal for network requests that may encounter transient failures.
  */
-export function* chunkArray<T>(array: T[], size: number): Generator<T[]> {
-  for (let i = 0; i < array.length; i += size) {
-    yield array.slice(i, i + size);
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = { retries: 3, delay: 1000, factor: 2 }
+): Promise<T> {
+  let lastError: unknown;
+  let currentDelay = options.delay;
+
+  for (let attempt = 0; attempt <= options.retries; attempt++) {
+    try {
+      // Execute the network-bound or async operation
+      return await operation();
+    } catch (error) {
+      lastError = error;
+
+      // Log retry attempt if not the last one
+      if (attempt < options.retries) {
+        console.warn(`Attempt ${attempt + 1} failed. Retrying in ${currentDelay}ms...`);
+        
+        await sleep(currentDelay);
+
+        // Increase delay for the next attempt based on the backoff factor
+        if (options.factor) {
+          currentDelay *= options.factor;
+        }
+      }
+    }
   }
+
+  // Throw the final error if all retry attempts are exhausted
+  throw lastError || new Error('Operation failed after maximum retry attempts');
 }
 
-export const runOptimizedPipeline = <T>(items: T[], processor: Processor<T>): T[] => {
-  const memoized = memoizeBatchProcessor(processor);
-  return items.map(memoized);
-};
+/**
+ * Promisified timeout helper to pause execution.
+ * @param ms Delay in milliseconds
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
