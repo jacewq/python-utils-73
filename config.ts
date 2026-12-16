@@ -1,29 +1,55 @@
-export interface AppConfig {
-  maxRetries: number;
-  timeoutMs: number;
-  debugMode: boolean;
+export interface ConfigOptions {
+  [key: string]: unknown;
 }
 
-export const DEFAULT_CONFIG: AppConfig = {
-  maxRetries: 3,
-  timeoutMs: 5000,
-  debugMode: process.env.NODE_ENV !== 'production',
-};
+export function loadConfig<T extends ConfigOptions>(
+  userConfig: Partial<T>,
+  defaults: T
+): T {
+  const result: ConfigOptions = { ...defaults };
 
-/**
- * Configuration validator for python-utils-73
- */
-export function validateConfig(config: Partial<AppConfig>): AppConfig {
-  return {
-    maxRetries: config.maxRetries ?? DEFAULT_CONFIG.maxRetries,
-    timeoutMs: config.timeoutMs ?? DEFAULT_CONFIG.timeoutMs,
-    debugMode: config.debugMode ?? DEFAULT_CONFIG.debugMode,
-  };
+  for (const [key, value] of Object.entries(userConfig)) {
+    if (value !== undefined) {
+      if (
+        value &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        key in defaults &&
+        defaults[key] &&
+        typeof defaults[key] === 'object' &&
+        !Array.isArray(defaults[key])
+      ) {
+        result[key] = loadConfig(
+          value as Partial<ConfigOptions>,
+          defaults[key] as ConfigOptions
+        );
+      } else {
+        result[key] = value;
+      }
+    }
+  }
+
+  return result as T;
 }
 
-export const getConfig = (): AppConfig => {
-  return validateConfig({
-    maxRetries: Number(process.env.MAX_RETRIES),
-    timeoutMs: Number(process.env.TIMEOUT_MS),
-  });
-};
+export function getEnvConfig<T extends ConfigOptions>(
+  prefix: string,
+  defaults: T
+): T {
+  const envConfig: Partial<T> = {};
+  
+  for (const key of Object.keys(defaults)) {
+    const envKey = `${prefix}_${key}`.toUpperCase();
+    const envValue = process.env[envKey];
+    
+    if (envValue !== undefined) {
+      try {
+        (envConfig as ConfigOptions)[key] = JSON.parse(envValue);
+      } catch {
+        (envConfig as ConfigOptions)[key] = envValue;
+      }
+    }
+  }
+
+  return loadConfig(envConfig, defaults);
+}
