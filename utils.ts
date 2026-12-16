@@ -1,49 +1,44 @@
-export interface RetryOptions {
-  retries: number;
-  delay: number;
-  factor?: number;
+/**
+ * Cleans object by removing keys with null or undefined values
+ */
+export function omitEmpty<T extends Record<string, any>>(obj: T): Partial<T> {
+  return Object.entries(obj).reduce((acc, [key, value]) => {
+    if (value !== null && value !== undefined) {
+      acc[key as keyof T] = value;
+    }
+    return acc;
+  }, {} as Partial<T>);
 }
 
 /**
- * Retries an asynchronous operation with an exponential backoff strategy.
- * Ideal for network requests that may encounter transient failures.
+ * Safely chunks an array into smaller segments
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { retries: 3, delay: 1000, factor: 2 }
-): Promise<T> {
-  let lastError: unknown;
-  let currentDelay = options.delay;
+export function chunkArray<T>(array: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < array.length; i += size) {
+    result.push(array.slice(i, i + size));
+  }
+  return result;
+}
 
-  for (let attempt = 0; attempt <= options.retries; attempt++) {
-    try {
-      // Execute the network-bound or async operation
-      return await operation();
-    } catch (error) {
-      lastError = error;
+/**
+ * Type guard to verify if input is a non-null object
+ */
+export function isObject(item: unknown): item is Record<string, any> {
+  return typeof item === 'object' && item !== null && !Array.isArray(item);
+}
 
-      // Log retry attempt if not the last one
-      if (attempt < options.retries) {
-        console.warn(`Attempt ${attempt + 1} failed. Retrying in ${currentDelay}ms...`);
-        
-        await sleep(currentDelay);
-
-        // Increase delay for the next attempt based on the backoff factor
-        if (options.factor) {
-          currentDelay *= options.factor;
-        }
-      }
+/**
+ * Deep merges two objects for configuration overrides
+ */
+export function deepMerge<T>(target: T, source: Partial<T>): T {
+  const output = { ...target };
+  for (const key in source) {
+    if (isObject(source[key]) && isObject(target[key])) {
+      output[key] = deepMerge(target[key], source[key] as any) as any;
+    } else {
+      output[key] = source[key] as any;
     }
   }
-
-  // Throw the final error if all retry attempts are exhausted
-  throw lastError || new Error('Operation failed after maximum retry attempts');
-}
-
-/**
- * Promisified timeout helper to pause execution.
- * @param ms Delay in milliseconds
- */
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return output;
 }
