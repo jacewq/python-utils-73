@@ -1,58 +1,43 @@
-import * as fs from 'fs';
-import * as path from 'path';
-
-export interface LoggerOptions {
-    logDir: string;
-    maxFileSize?: number; // in bytes
-    maxFiles?: number;
+export class PythonUtilsError extends Error {
+  constructor(public message: string, public code: string) {
+    super(message);
+    this.name = 'PythonUtilsError';
+  }
 }
 
-export class FileLogger {
-    private logFilePath: string;
-    private maxFileSize: number;
-    private maxFiles: number;
+/**
+ * Safely parses input strings intended for Python execution contexts
+ */
+export function sanitizePythonInput(input: unknown): string {
+  if (typeof input !== 'string') {
+    throw new PythonUtilsError('Input must be a string', 'INVALID_TYPE');
+  }
 
-    constructor(options: LoggerOptions) {
-        this.logFilePath = path.join(options.logDir, 'app.log');
-        this.maxFileSize = options.maxFileSize || 5 * 1024 * 1024; // Default 5MB
-        this.maxFiles = options.maxFiles || 3;
-        this.ensureLogDir(options.logDir);
+  const trimmed = input.trim();
+  if (trimmed.length === 0) {
+    throw new PythonUtilsError('Input string cannot be empty', 'EMPTY_INPUT');
+  }
+
+  // Prevent common injection patterns
+  if (trimmed.includes('__import__') || trimmed.includes('eval(')) {
+    throw new PythonUtilsError('Potentially malicious input detected', 'SECURITY_VIOLATION');
+  }
+
+  return trimmed;
+}
+
+/**
+ * Wrapper for execution tasks to ensure consistent error handling
+ */
+export async function safeExecute<T>(task: () => Promise<T>): Promise<T | null> {
+  try {
+    return await task();
+  } catch (error) {
+    if (error instanceof PythonUtilsError) {
+      console.error(`[${error.code}] ${error.message}`);
+      return null;
     }
-
-    private ensureLogDir(dir: string): void {
-        if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
-        }
-    }
-
-    private rotateLogs(): void {
-        for (let i = this.maxFiles - 1; i > 0; i--) {
-            const current = `${this.logFilePath}.${i}`;
-            const next = `${this.logFilePath}.${i + 1}`;
-            if (fs.existsSync(current)) {
-                if (i === this.maxFiles - 1) {
-                    fs.unlinkSync(current);
-                } else {
-                    fs.renameSync(current, next);
-                }
-            }
-        }
-        if (fs.existsSync(this.logFilePath)) {
-            fs.renameSync(this.logFilePath, `${this.logFilePath}.1`);
-        }
-    }
-
-    public log(message: string): void {
-        const timestamp = new Date().toISOString();
-        const formattedMessage = `[${timestamp}] ${message}\n`;
-
-        if (fs.existsSync(this.logFilePath)) {
-            const stats = fs.statSync(this.logFilePath);
-            if (stats.size + Buffer.byteLength(formattedMessage) > this.maxFileSize) {
-                this.rotateLogs();
-            }
-        }
-
-        fs.appendFileSync(this.logFilePath, formattedMessage, 'utf8');
-    }
+    console.error('An unexpected system error occurred', error);
+    throw error;
+  }
 }
