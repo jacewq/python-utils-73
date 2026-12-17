@@ -1,60 +1,54 @@
-interface ProcessingTask {
-  id: string;
-  payload: any;
-  priority: number;
+/**
+ * Core performance optimization module for python-utils-73.
+ * Implements memoization and efficient data caching.
+ */
+
+export interface CacheOptions {
+    ttlMs?: number;
+    maxSize?: number;
 }
 
-interface ValidationResult {
-  isValid: boolean;
-  error?: string;
+export class MemoizedService<TArgs extends unknown[], TResult> {
+    private cache = new Map<string, { value: TResult; timestamp: number }>();
+    private readonly ttlMs: number;
+    private readonly maxSize: number;
+
+    constructor(private readonly compute: (...args: TArgs) => TResult, options: CacheOptions = {}) {
+        this.ttlMs = options.ttlMs ?? 60000;
+        this.maxSize = options.maxSize ?? 1000;
+    }
+
+    public execute(...args: TArgs): TResult {
+        const key = JSON.stringify(args);
+        const now = Date.now();
+        const cached = this.cache.get(key);
+
+        if (cached && (now - cached.timestamp < this.ttlMs)) {
+            return cached.value;
+        }
+
+        const result = this.compute(...args);
+        
+        if (this.cache.size >= this.maxSize) {
+            const oldestKey = this.cache.keys().next().value;
+            if (oldestKey !== undefined) {
+                this.cache.delete(oldestKey);
+            }
+        }
+
+        this.cache.set(key, { value: result, timestamp: now });
+        return result;
+    }
+
+    public clear(): void {
+        this.cache.clear();
+    }
 }
 
-export class DataProcessingService {
-  /**
-   * Validates individual task objects before execution
-   */
-  private validateTask(task: ProcessingTask): ValidationResult {
-    if (!task.id || typeof task.id !== 'string') {
-      return { isValid: false, error: 'invalid or missing task identifier' };
-    }
-    if (task.payload === undefined || task.payload === null) {
-      return { isValid: false, error: 'payload data cannot be null' };
-    }
-    if (typeof task.priority !== 'number' || task.priority < 0) {
-      return { isValid: false, error: 'priority must be a positive number' };
-    }
-    return { isValid: true };
-  }
-
-  /**
-   * Main processing loop with integrated input validation
-   */
-  public async runQueue(tasks: ProcessingTask[]): Promise<number> {
-    let processedCount = 0;
-
-    for (const task of tasks) {
-      const validation = this.validateTask(task);
-
-      if (!validation.isValid) {
-        console.warn(`Validation failed: ${validation.error}`);
-        continue;
-      }
-
-      try {
-        this.performOperation(task);
-        processedCount++;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unknown error';
-        console.error(`Task ${task.id} failed: ${message}`);
-      }
-    }
-
-    return processedCount;
-  }
-
-  private performOperation(task: ProcessingTask): void {
-    // Simulation of utility execution within the pipeline
-    const timestamp = new Date().toISOString();
-    console.log(`[${timestamp}] processing node: ${task.id}`);
-  }
+export function optimizeExecution<TArgs extends unknown[], TResult>(
+    fn: (...args: TArgs) => TResult,
+    options?: CacheOptions
+): (...args: TArgs) => TResult {
+    const service = new MemoizedService(fn, options);
+    return (...args: TArgs) => service.execute(...args);
 }
