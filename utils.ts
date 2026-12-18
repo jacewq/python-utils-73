@@ -1,38 +1,31 @@
-export class PythonUtilsError extends Error {
-    constructor(message: string, public readonly code: string) {
-        super(message);
-        this.name = 'PythonUtilsError';
-    }
+/**
+ * Configuration for retry operations
+ */
+export interface RetryOptions {
+  maxAttempts?: number;
+  delayMs?: number;
 }
 
-export function safeExecute<T>(fn: () => T, fallback: T): T {
+/**
+ * Wrapper for executing asynchronous functions with retry logic
+ */
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
+): Promise<T> {
+  const { maxAttempts = 3, delayMs = 1000 } = options;
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-        const result = fn();
-        if (result === undefined || result === null) {
-            return fallback;
-        }
-        return result;
-    } catch (error) {
-        if (error instanceof Error) {
-            console.warn(`Execution warning: ${error.message}`);
-        }
-        return fallback;
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
     }
-}
+  }
 
-export function assertString(value: unknown, parameterName: string): string {
-    if (typeof value !== 'string') {
-        throw new PythonUtilsError(
-            `Parameter '${parameterName}' must be a string, got ${typeof value}`,
-            'INVALID_TYPE'
-        );
-    }
-    return value;
-}
-
-export function ensureArray<T>(value: T | T[] | null | undefined): T[] {
-    if (value === null || value === undefined) {
-        return [];
-    }
-    return Array.isArray(value) ? value : [value];
+  throw lastError;
 }
