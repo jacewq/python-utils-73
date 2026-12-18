@@ -1,43 +1,48 @@
-export class PythonUtilsError extends Error {
-  constructor(public message: string, public code: string) {
-    super(message);
-    this.name = 'PythonUtilsError';
-  }
-}
-
-/**
- * Safely parses input strings intended for Python execution contexts
- */
-export function sanitizePythonInput(input: unknown): string {
-  if (typeof input !== 'string') {
-    throw new PythonUtilsError('Input must be a string', 'INVALID_TYPE');
-  }
-
-  const trimmed = input.trim();
-  if (trimmed.length === 0) {
-    throw new PythonUtilsError('Input string cannot be empty', 'EMPTY_INPUT');
-  }
-
-  // Prevent common injection patterns
-  if (trimmed.includes('__import__') || trimmed.includes('eval(')) {
-    throw new PythonUtilsError('Potentially malicious input detected', 'SECURITY_VIOLATION');
-  }
-
-  return trimmed;
-}
-
-/**
- * Wrapper for execution tasks to ensure consistent error handling
- */
-export async function safeExecute<T>(task: () => Promise<T>): Promise<T | null> {
-  try {
-    return await task();
-  } catch (error) {
-    if (error instanceof PythonUtilsError) {
-      console.error(`[${error.code}] ${error.message}`);
-      return null;
+export function chunkArray<T>(array: T[], size: number): T[][] {
+    if (size <= 0) {
+        throw new Error('Chunk size must be greater than zero');
     }
-    console.error('An unexpected system error occurred', error);
-    throw error;
-  }
+    const chunked: T[][] = [];
+    for (let i = 0; i < array.length; i += size) {
+        chunked.push(array.slice(i, i + size));
+    }
+    return chunked;
+}
+
+export function debounce<T extends (...args: unknown[]) => unknown>(
+    func: T,
+    waitMs: number
+): (...args: Parameters<T>) => void {
+    let timeoutId: NodeJS.Timeout | null = null;
+
+    return function(...args: Parameters<T>): void {
+        if (timeoutId) {
+            clearTimeout(timeoutId);
+        }
+        timeoutId = setTimeout(() => {
+            func(...args);
+        }, waitMs);
+    };
+}
+
+export function deepClone<T>(obj: T): T {
+    if (obj === null || typeof obj !== 'object') {
+        return obj;
+    }
+    
+    if (Array.isArray(obj)) {
+        const copy = [] as unknown as T;
+        for (let i = 0; i < obj.length; i++) {
+            copy[i] = deepClone(obj[i]);
+        }
+        return copy;
+    }
+    
+    const copy = {} as Record<string, unknown>;
+    for (const key of Object.keys(obj)) {
+        if (Object.prototype.hasOwnProperty.call(obj, key)) {
+            copy[key] = deepClone((obj as Record<string, unknown>)[key]);
+        }
+    }
+    return copy as T;
 }
