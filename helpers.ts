@@ -1,48 +1,26 @@
-export function chunkArray<T>(array: T[], size: number): T[][] {
-    if (size <= 0) {
-        throw new Error('Chunk size must be greater than zero');
-    }
-    const chunked: T[][] = [];
-    for (let i = 0; i < array.length; i += size) {
-        chunked.push(array.slice(i, i + size));
-    }
-    return chunked;
-}
+/**
+ * Python-like utility functions for common operations
+ */
 
-export function debounce<T extends (...args: unknown[]) => unknown>(
-    func: T,
-    waitMs: number
-): (...args: Parameters<T>) => void {
-    let timeoutId: NodeJS.Timeout | null = null;
+export const range = (start: number, end?: number, step: number = 1): number[] => {
+  const [s, e] = end === undefined ? [0, start] : [start, end];
+  return Array.from({ length: Math.ceil((e - s) / step) }, (_, i) => s + i * step);
+};
 
-    return function(...args: Parameters<T>): void {
-        if (timeoutId) {
-            clearTimeout(timeoutId);
-        }
-        timeoutId = setTimeout(() => {
-            func(...args);
-        }, waitMs);
-    };
-}
+export const enumerate = <T>(arr: T[]): [number, T][] => {
+  return arr.map((item, index) => [index, item]);
+};
 
-export function deepClone<T>(obj: T): T {
-    if (obj === null || typeof obj !== 'object') {
-        return obj;
-    }
-    
-    if (Array.isArray(obj)) {
-        const copy = [] as unknown as T;
-        for (let i = 0; i < obj.length; i++) {
-            copy[i] = deepClone(obj[i]);
-        }
-        return copy;
-    }
-    
-    const copy = {} as Record<string, unknown>;
-    for (const key of Object.keys(obj)) {
-        if (Object.prototype.hasOwnProperty.call(obj, key)) {
-            copy[key] = deepClone((obj as Record<string, unknown>)[key]);
-        }
-    }
-    return copy as T;
-}
+export const zip = <T, U>(arrA: T[], arrB: U[]): [T, U][] => {
+  const length = Math.min(arrA.length, arrB.length);
+  return Array.from({ length }, (_, i) => [arrA[i], arrB[i]]);
+};
+
+export const dictFromEntries = <K extends PropertyKey, V>(entries: [K, V][]): Record<K, V> => {
+  return entries.reduce((acc, [key, val]) => ({ ...acc, [key]: val }), {} as Record<K, V>);
+};
+
+export const capitalize = (str: string): string => {
+  if (!str) return str;
+  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+};
