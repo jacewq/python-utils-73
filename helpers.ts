@@ -1,48 +1,44 @@
-export interface ProcessingConfig {
-    strictMode: boolean;
-    maxRetries: number;
-    timeoutMs: number;
+/**
+ * Utility functions for data transformation and validation
+ * within the python-utils-73 ecosystem.
+ */
+
+export interface DataEntry {
+  id: string | number;
+  value: unknown;
+  timestamp: number;
 }
 
-export function validateInput(input: unknown): asserts input is Record<string, unknown> {
-    if (input === null || typeof input !== 'object') {
-        throw new TypeError('Input must be a valid non-null object');
-    }
-    
-    const record = input as Record<string, unknown>;
-    if (typeof record['id'] !== 'string' || record['id'].trim() === '') {
-        throw new Error('Input missing required valid string property: id');
-    }
+/**
+ * sanitizes and normalizes input data for consistent processing
+ */
+export function normalizeData(input: unknown[]): DataEntry[] {
+  return input
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item) => ({
+      id: (item.id as string | number) || Date.now(),
+      value: item.value ?? null,
+      timestamp: typeof item.timestamp === 'number' ? item.timestamp : Date.now(),
+    }));
 }
 
-export function sanitizePayload<T extends Record<string, unknown>>(data: T): T {
-    validateInput(data);
-    
-    const cleaned = { ...data };
-    for (const [key, value] of Object.entries(cleaned)) {
-        if (typeof value === 'string') {
-            cleaned[key as keyof T] = value.trim() as T[keyof T];
-        }
+/**
+ * groups data entries by a specific key
+ */
+export function groupBy<T>(array: T[], key: keyof T): Record<string, T[]> {
+  return array.reduce((acc, current) => {
+    const groupKey = String(current[key]);
+    if (!acc[groupKey]) {
+      acc[groupKey] = [];
     }
-    
-    return cleaned;
+    acc[groupKey].push(current);
+    return acc;
+  }, {} as Record<string, T[]>);
 }
 
-export function processBatch(items: unknown[]): Record<string, unknown>[] {
-    const results: Record<string, unknown>[] = [];
-    
-    for (const item of items) {
-        try {
-            validateInput(item);
-            results.push(sanitizePayload(item));
-        } catch (error) {
-            if (error instanceof Error) {
-                console.warn(`Skipping invalid item: ${error.message}`);
-            } else {
-                console.warn('Skipping invalid item due to unknown error');
-            }
-        }
-    }
-    
-    return results;
+/**
+ * validates deep object properties existence
+ */
+export function hasPath(obj: Record<string, any>, path: string[]): boolean {
+  return path.reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), obj) !== undefined;
 }
