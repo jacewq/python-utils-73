@@ -1,44 +1,43 @@
 /**
- * Utility functions for data transformation and validation
- * within the python-utils-73 ecosystem.
+ * Python-utils-73 helper functions for data transformation
  */
 
-export interface DataEntry {
-  id: string | number;
+export interface PythonObject {
+  key: string;
   value: unknown;
-  timestamp: number;
 }
 
 /**
- * sanitizes and normalizes input data for consistent processing
+ * Converts a standard object into a list of Python-compatible key-value pairs
  */
-export function normalizeData(input: unknown[]): DataEntry[] {
+export const toPythonDict = (data: Record<string, unknown>): PythonObject[] => {
+  return Object.entries(data).map(([key, value]) => ({
+    key,
+    value,
+  }));
+};
+
+/**
+ * Sanitizes string inputs to mimic Python's snake_case convention
+ */
+export const snakeCase = (input: string): string => {
   return input
-    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-    .map((item) => ({
-      id: (item.id as string | number) || Date.now(),
-      value: item.value ?? null,
-      timestamp: typeof item.timestamp === 'number' ? item.timestamp : Date.now(),
-    }));
-}
+    .replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
+    .replace(/\s+/g, '_')
+    .replace(/^_/, '');
+};
 
 /**
- * groups data entries by a specific key
+ * Validates presence of keys in a Python-like mapping structure
  */
-export function groupBy<T>(array: T[], key: keyof T): Record<string, T[]> {
-  return array.reduce((acc, current) => {
-    const groupKey = String(current[key]);
-    if (!acc[groupKey]) {
-      acc[groupKey] = [];
-    }
-    acc[groupKey].push(current);
-    return acc;
-  }, {} as Record<string, T[]>);
-}
+export const hasKey = (dict: PythonObject[], key: string): boolean => {
+  return dict.some((item) => item.key === key);
+};
 
 /**
- * validates deep object properties existence
+ * Safely extracts a value from a Python-style key-value list
  */
-export function hasPath(obj: Record<string, any>, path: string[]): boolean {
-  return path.reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), obj) !== undefined;
-}
+export const getPyValue = <T>(dict: PythonObject[], key: string): T | undefined => {
+  const found = dict.find((item) => item.key === key);
+  return found ? (found.value as T) : undefined;
+};
