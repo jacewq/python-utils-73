@@ -1,38 +1,31 @@
-export class PythonUtilsError extends Error {
-  constructor(message: string, public readonly code: string) {
-    super(message);
-    this.name = 'PythonUtilsError';
-  }
-}
+import * as winston from 'winston';
+import 'winston-daily-rotate-file';
 
 /**
- * Safely parses input for python-utils-73 execution
+ * Configures a rotating file logger for system diagnostic tracking.
  */
-export function validateInput(input: unknown): string {
-  if (input === null || input === undefined) {
-    throw new PythonUtilsError('input cannot be null or undefined', 'ERR_INVALID_INPUT');
-  }
+export const createLogger = (serviceName: string) => {
+  const transport = new winston.transports.DailyRotateFile({
+    filename: `logs/${serviceName}-%DATE%.log`,
+    datePattern: 'YYYY-MM-DD',
+    zippedArchive: true,
+    maxSize: '20m',
+    maxFiles: '14d',
+  });
 
-  const stringified = String(input);
-  if (stringified.trim().length === 0) {
-    throw new PythonUtilsError('input cannot be empty or whitespace', 'ERR_EMPTY_INPUT');
-  }
+  return winston.createLogger({
+    level: 'info',
+    format: winston.format.combine(
+      winston.format.timestamp(),
+      winston.format.json()
+    ),
+    transports: [
+      transport,
+      new winston.transports.Console({
+        format: winston.format.simple(),
+      }),
+    ],
+  });
+};
 
-  return stringified;
-}
-
-/**
- * Wrapper for executing python operations with safety boundaries
- */
-export function safeExecute<T>(fn: () => T): T | null {
-  try {
-    return fn();
-  } catch (error) {
-    if (error instanceof PythonUtilsError) {
-      console.error(`[${error.code}] Execution failure: ${error.message}`);
-    } else {
-      console.error('An unexpected runtime error occurred:', error);
-    }
-    return null;
-  }
-}
+export const logger = createLogger('python-utils-73');
