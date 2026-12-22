@@ -1,31 +1,57 @@
-import * as winston from 'winston';
-import 'winston-daily-rotate-file';
+export class MemoizationCache<K, V> {
+    private cache = new Map<K, { value: V; expiry: number }>();
+    private maxSize: number;
+    private defaultTtl: number;
 
-/**
- * Configures a rotating file logger for system diagnostic tracking.
- */
-export const createLogger = (serviceName: string) => {
-  const transport = new winston.transports.DailyRotateFile({
-    filename: `logs/${serviceName}-%DATE%.log`,
-    datePattern: 'YYYY-MM-DD',
-    zippedArchive: true,
-    maxSize: '20m',
-    maxFiles: '14d',
-  });
+    constructor(maxSize: number = 1000, defaultTtlMs: number = 60000) {
+        this.maxSize = maxSize;
+        this.defaultTtl = defaultTtlMs;
+    }
 
-  return winston.createLogger({
-    level: 'info',
-    format: winston.format.combine(
-      winston.format.timestamp(),
-      winston.format.json()
-    ),
-    transports: [
-      transport,
-      new winston.transports.Console({
-        format: winston.format.simple(),
-      }),
-    ],
-  });
-};
+    public get(key: K): V | undefined {
+        const item = this.cache.get(key);
+        if (!item) return undefined;
+        
+        if (Date.now() > item.expiry) {
+            this.cache.delete(key);
+            return undefined;
+        }
+        
+        return item.value;
+    }
 
-export const logger = createLogger('python-utils-73');
+    public set(key: K, value: V, ttlMs?: number): void {
+        if (this.cache.size >= this.maxSize) {
+            const oldestKey = this.cache.keys().next().value;
+            if (oldestKey !== undefined) {
+                this.cache.delete(oldestKey);
+            }
+        }
+
+        const ttl = ttlMs ?? this.defaultTtl;
+        const expiry = Date.now() + ttl;
+        this.cache.set(key, { value, expiry });
+    }
+
+    public clear(): void {
+        this.cache.clear();
+    }
+}
+
+export function memoize<Args extends unknown[], Result>(
+    fn: (...args: Args) => Result,
+    cache: MemoizationCache<string, Result> = new MemoizationCache()
+): (...args: Args) => Result {
+    return (...args: Args): Result => {
+        const key = JSON.stringify(args);
+        const cachedResult = cache.get(key);
+        
+        if (cachedResult !== undefined) {
+            return cachedResult;
+        }
+
+        const result = fn(...args);
+        cache.set(key, result);
+        return result;
+    };
+}
