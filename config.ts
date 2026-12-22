@@ -1,37 +1,36 @@
-export interface ProcessingConfig {
-  batchSize: number;
-  maxRetries: number;
-  inputSchema: Record<string, string>;
+import { readFileSync } from 'fs';
+
+export interface AppConfig {
+  port: number;
+  debug: boolean;
+  timeout: number;
 }
+
+const DEFAULT_CONFIG: AppConfig = {
+  port: 3000,
+  debug: false,
+  timeout: 5000,
+};
 
 /**
- * Validates the input data against the configured schema.
- * Ensures all required fields are present and correctly typed.
+ * loads configuration from a local json file
+ * merges with default values if keys are missing
  */
-export function validateInput(
-  input: Record<string, unknown>,
-  schema: Record<string, string>
-): boolean {
-  for (const [key, type] of Object.entries(schema)) {
-    if (!(key in input)) {
-      console.error(`Validation error: Missing key '${key}'`);
-      return false;
-    }
+export function loadConfig(path?: string): AppConfig {
+  try {
+    if (!path) return { ...DEFAULT_CONFIG };
 
-    if (typeof input[key] !== type) {
-      console.error(`Validation error: Key '${key}' expected ${type}, got ${typeof input[key]}`);
-      return false;
-    }
+    const fileContent = readFileSync(path, 'utf-8');
+    const parsed: Partial<AppConfig> = JSON.parse(fileContent);
+
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed,
+    };
+  } catch (error) {
+    console.error(`failed to load config at ${path}, using defaults`);
+    return { ...DEFAULT_CONFIG };
   }
-  return true;
 }
 
-export const DEFAULT_CONFIG: ProcessingConfig = {
-  batchSize: 100,
-  maxRetries: 3,
-  inputSchema: {
-    id: 'number',
-    data: 'string',
-    timestamp: 'number'
-  }
-};
+export const config = loadConfig(process.env.CONFIG_PATH);
