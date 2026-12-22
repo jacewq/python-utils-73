@@ -1,29 +1,31 @@
 export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
+  retries?: number;
+  delayMs?: number;
+  backoffFactor?: number;
 }
 
-/**
- * Executes an asynchronous operation with exponential backoff retry logic.
- */
-export async function withRetry<T>(
+export async function retryOperation<T>(
   operation: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
+  options: RetryOptions = {}
 ): Promise<T> {
-  let lastError: any;
+  const retries = options.retries ?? 3;
+  const delayMs = options.delayMs ?? 1000;
+  const backoffFactor = options.backoffFactor ?? 2;
 
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+  let currentAttempt = 0;
+  let currentDelay = delayMs;
+
+  while (true) {
     try {
+      currentAttempt++;
       return await operation();
     } catch (error) {
-      lastError = error;
-
-      if (attempt < options.maxAttempts) {
-        const backoff = options.delayMs * Math.pow(2, attempt - 1);
-        await new Promise((resolve) => setTimeout(resolve, backoff));
+      if (currentAttempt >= retries) {
+        throw new Error(`Operation failed after ${currentAttempt} attempts. Last error: ${error instanceof Error ? error.message : String(error)}`);
       }
+      
+      await new Promise((resolve) => setTimeout(resolve, currentDelay));
+      currentDelay *= backoffFactor;
     }
   }
-
-  throw lastError;
 }
