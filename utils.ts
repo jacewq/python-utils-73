@@ -1,31 +1,35 @@
-export interface RetryOptions {
-    retries?: number;
-    delay?: number;
-    backoffFactor?: number;
-}
-
-export async function retryOperation<T>(
-    operation: () => Promise<T>,
-    options: RetryOptions = {}
-): Promise<T> {
-    const retries = options.retries ?? 3;
-    const delay = options.delay ?? 1000;
-    const backoffFactor = options.backoffFactor ?? 2;
-
-    let currentDelay = delay;
-    
-    for (let attempt = 1; attempt <= retries; attempt++) {
-        try {
-            return await operation();
-        } catch (error) {
-            if (attempt === retries) {
-                throw new Error(`Operation failed after ${retries} attempts. Last error: ${error instanceof Error ? error.message : String(error)}`);
-            }
-            
-            await new Promise((resolve) => setTimeout(resolve, currentDelay));
-            currentDelay *= backoffFactor;
-        }
+export function chunkArray<T>(array: T[], size: number): T[][] {
+    if (size <= 0) {
+        throw new Error('Chunk size must be greater than zero');
     }
 
-    throw new Error('Unexpected end of retry loop');
+    const chunked: T[][] = [];
+    for (let i = 0; i < array.length; i += size) {
+        chunked.push(array.slice(i, i + size));
+    }
+
+    return chunked;
+}
+
+export function uniqueValues<T>(array: T[]): T[] {
+    return Array.from(new Set(array));
+}
+
+export function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+export function omit<T extends Record<string, any>, K extends keyof T>(
+    obj: T,
+    keys: K[]
+): Omit<T, K> {
+    const clone = { ...obj };
+    for (const key of keys) {
+        delete clone[key];
+    }
+    return clone;
+}
+
+export function isNonEmptyString(value: unknown): value is string {
+    return typeof value === 'string' && value.trim().length > 0;
 }
