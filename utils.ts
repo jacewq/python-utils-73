@@ -1,57 +1,31 @@
-export class MemoizationCache<K, V> {
-    private cache = new Map<K, { value: V; expiry: number }>();
-    private maxSize: number;
-    private defaultTtl: number;
-
-    constructor(maxSize: number = 1000, defaultTtlMs: number = 60000) {
-        this.maxSize = maxSize;
-        this.defaultTtl = defaultTtlMs;
-    }
-
-    public get(key: K): V | undefined {
-        const item = this.cache.get(key);
-        if (!item) return undefined;
-        
-        if (Date.now() > item.expiry) {
-            this.cache.delete(key);
-            return undefined;
-        }
-        
-        return item.value;
-    }
-
-    public set(key: K, value: V, ttlMs?: number): void {
-        if (this.cache.size >= this.maxSize) {
-            const oldestKey = this.cache.keys().next().value;
-            if (oldestKey !== undefined) {
-                this.cache.delete(oldestKey);
-            }
-        }
-
-        const ttl = ttlMs ?? this.defaultTtl;
-        const expiry = Date.now() + ttl;
-        this.cache.set(key, { value, expiry });
-    }
-
-    public clear(): void {
-        this.cache.clear();
-    }
+export interface RetryOptions {
+    retries?: number;
+    delay?: number;
+    backoffFactor?: number;
 }
 
-export function memoize<Args extends unknown[], Result>(
-    fn: (...args: Args) => Result,
-    cache: MemoizationCache<string, Result> = new MemoizationCache()
-): (...args: Args) => Result {
-    return (...args: Args): Result => {
-        const key = JSON.stringify(args);
-        const cachedResult = cache.get(key);
-        
-        if (cachedResult !== undefined) {
-            return cachedResult;
-        }
+export async function retryOperation<T>(
+    operation: () => Promise<T>,
+    options: RetryOptions = {}
+): Promise<T> {
+    const retries = options.retries ?? 3;
+    const delay = options.delay ?? 1000;
+    const backoffFactor = options.backoffFactor ?? 2;
 
-        const result = fn(...args);
-        cache.set(key, result);
-        return result;
-    };
+    let currentDelay = delay;
+    
+    for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+            return await operation();
+        } catch (error) {
+            if (attempt === retries) {
+                throw new Error(`Operation failed after ${retries} attempts. Last error: ${error instanceof Error ? error.message : String(error)}`);
+            }
+            
+            await new Promise((resolve) => setTimeout(resolve, currentDelay));
+            currentDelay *= backoffFactor;
+        }
+    }
+
+    throw new Error('Unexpected end of retry loop');
 }
