@@ -1,35 +1,74 @@
-export function chunkArray<T>(array: T[], size: number): T[][] {
-    if (size <= 0) {
-        throw new Error('Chunk size must be greater than zero');
+interface InputData {
+  id: number;
+  payload: string;
+  timestamp: number;
+}
+
+interface ProcessingResult {
+  id: number;
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Processes a batch of input data with robust validation.
+ * Ensures each entry adheres to the schema before execution.
+ */
+export function processDataBatch(inputs: unknown[]): ProcessingResult[] {
+  const results: ProcessingResult[] = [];
+
+  for (const item of inputs) {
+    // Validation check for non-object or null entries
+    if (typeof item !== 'object' || item === null) {
+      results.push({ id: -1, success: false, error: 'Invalid item format' });
+      continue;
     }
 
-    const chunked: T[][] = [];
-    for (let i = 0; i < array.length; i += size) {
-        chunked.push(array.slice(i, i + size));
+    const data = item as Partial<InputData>;
+
+    // Specific field validation logic to ensure data integrity
+    const errors: string[] = [];
+    if (typeof data.id !== 'number') {
+      errors.push('missing numeric id');
+    }
+    if (typeof data.payload !== 'string' || data.payload.trim() === '') {
+      errors.push('missing or empty payload string');
+    }
+    if (typeof data.timestamp !== 'number') {
+      errors.push('invalid timestamp format');
     }
 
-    return chunked;
-}
-
-export function uniqueValues<T>(array: T[]): T[] {
-    return Array.from(new Set(array));
-}
-
-export function sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-export function omit<T extends Record<string, any>, K extends keyof T>(
-    obj: T,
-    keys: K[]
-): Omit<T, K> {
-    const clone = { ...obj };
-    for (const key of keys) {
-        delete clone[key];
+    if (errors.length > 0) {
+      results.push({
+        id: data.id ?? -1,
+        success: false,
+        error: `Validation failed: ${errors.join(', ')}`
+      });
+      continue;
     }
-    return clone;
-}
 
-export function isNonEmptyString(value: unknown): value is string {
-    return typeof value === 'string' && value.trim().length > 0;
+    // Proceed with processing logic for valid items
+    try {
+      const normalizedPayload = data.payload!.toLowerCase().trim();
+      
+      // Mock business logic: payload must meet length requirements
+      if (normalizedPayload.length < 3) {
+        throw new Error('payload too short after normalization');
+      }
+
+      results.push({
+        id: data.id!,
+        success: true
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      results.push({
+        id: data.id!,
+        success: false,
+        error: `Processing error: ${message}`
+      });
+    }
+  }
+
+  return results;
 }
