@@ -1,34 +1,28 @@
-export interface ProcessResult {
-  output: string;
-  duration: number;
+export interface RetryOptions {
+  retries: number;
+  delay: number;
+  backoffFactor?: number;
 }
 
-/**
- * Memoized execution wrapper to reduce redundant operations
- * in high-frequency data processing pipelines.
- */
-const cache = new Map<string, ProcessResult>();
+export async function retryOperation<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions
+): Promise<T> {
+  const { retries, delay, backoffFactor = 2 } = options;
+  let currentAttempt = 0;
+  let currentDelay = delay;
 
-export function executeOptimized(id: string, task: () => string): ProcessResult {
-  const startTime = performance.now();
-
-  if (cache.has(id)) {
-    return cache.get(id)!;
+  while (true) {
+    try {
+      return await operation();
+    } catch (error) {
+      currentAttempt++;
+      if (currentAttempt > retries) {
+        throw new Error(`Operation failed after ${retries} retries. Last error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      
+      await new Promise((resolve) => setTimeout(resolve, currentDelay));
+      currentDelay *= backoffFactor;
+    }
   }
-
-  const result = {
-    output: task(),
-    duration: performance.now() - startTime
-  };
-
-  cache.set(id, result);
-  return result;
-}
-
-export function clearCache(): void {
-  cache.clear();
-}
-
-export function getCacheSize(): number {
-  return cache.size;
 }
