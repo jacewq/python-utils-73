@@ -1,46 +1,37 @@
-export class PythonUtilsError extends Error {
-  constructor(message: string, public readonly code: string, public readonly details?: unknown) {
-    super(message);
-    this.name = 'PythonUtilsError';
-  }
+/**
+ * Represents a utility operation result structure.
+ */
+export interface UtilityResult<T> {
+    /** Indicates whether the operation was successful */
+    success: boolean;
+    /** The resulting data payload if successful */
+    data?: T;
+    /** Error message if the operation failed */
+    error?: string;
+    /** Timestamp of when the operation completed */
+    timestamp: number;
 }
 
-export interface Result<T, E = PythonUtilsError> {
-  success: boolean;
-  value?: T;
-  error?: E;
+/**
+ * Configuration options for utility functions.
+ */
+export interface UtilityConfig {
+    /** Maximum number of retry attempts */
+    retries?: number;
+    /** Timeout duration in milliseconds */
+    timeout?: number;
+    /** Enable verbose logging */
+    verbose?: boolean;
 }
 
-export function safeExecute<T>(fn: () => T, errorCode = 'UNKNOWN_ERROR'): Result<T> {
-  try {
-    return { success: true, value: fn() };
-  } catch (err) {
-    const error = err instanceof PythonUtilsError
-      ? err
-      : new PythonUtilsError(
-          err instanceof Error ? err.message : String(err),
-          errorCode,
-          err
-        );
-    return { success: false, error };
-  }
-}
+/**
+ * Generic mapping type for key-value transformations.
+ */
+export type TransformMap<K extends string | number, V> = Record<K, V>;
 
-export async function safeExecuteAsync<T>(
-  fn: () => Promise<T>,
-  errorCode = 'ASYNC_ERROR'
-): Promise<Result<T>> {
-  try {
-    const value = await fn();
-    return { success: true, value };
-  } catch (err) {
-    const error = err instanceof PythonUtilsError
-      ? err
-      : new PythonUtilsError(
-          err instanceof Error ? err.message : String(err),
-          errorCode,
-          err
-        );
-    return { success: false, error };
-  }
+/**
+ * Type guard to check if a result contains data.
+ */
+export function hasData<T>(result: UtilityResult<T>): result is UtilityResult<T> & { data: T } {
+    return result.success && result.data !== undefined;
 }
