@@ -1,44 +1,46 @@
-import fs from 'fs';
-import path from 'path';
-
-interface Config {
-  port: number;
-  debug: boolean;
-  host: string;
+/**
+ * Configuration options for the retry helper utility.
+ */
+export interface RetryOptions {
+  retries: number;
+  delay: number;
+  backoff?: boolean;
 }
 
-const DEFAULT_CONFIG: Config = {
-  port: 3000,
-  debug: false,
-  host: 'localhost',
-};
-
 /**
- * Loads and merges configuration from a local json file
+ * Executes an asynchronous operation with a specified number of retries and delay.
+ * Designed to handle transient network errors or temporary service unavailability.
  */
-export function loadConfig(configPath: string): Config {
-  try {
-    if (!fs.existsSync(configPath)) {
-      return { ...DEFAULT_CONFIG };
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = { retries: 3, delay: 1000, backoff: true }
+): Promise<T> {
+  let lastError: unknown;
+  let currentDelay = options.delay;
+
+  for (let attempt = 0; attempt <= options.retries; attempt++) {
+    try {
+      // Attempt the provided asynchronous operation
+      return await operation();
+    } catch (error) {
+      lastError = error;
+
+      // Check if we have remaining attempts left
+      if (attempt < options.retries) {
+        // Wait for the specified delay before the next attempt
+        await new Promise((resolve) => setTimeout(resolve, currentDelay));
+
+        // Apply exponential backoff if requested to reduce load on the server
+        if (options.backoff) {
+          currentDelay *= 2;
+        }
+      } else {
+        // Log failure when all retry attempts are exhausted
+        console.error(`Operation failed after ${options.retries + 1} attempts.`);
+      }
     }
-
-    const fileContent = fs.readFileSync(configPath, 'utf-8');
-    const parsed = JSON.parse(fileContent);
-
-    return {
-      ...DEFAULT_CONFIG,
-      ...parsed,
-    };
-  } catch (error) {
-    console.error(`Configuration load failure at ${configPath}:`, error);
-    return { ...DEFAULT_CONFIG };
   }
-}
 
-/**
- * Factory for creating configuration with absolute path resolution
- */
-export const getAppConfig = (filename: string = 'config.json'): Config => {
-  const fullPath = path.resolve(process.cwd(), filename);
-  return loadConfig(fullPath);
-};
+  // Throw the last captured error if all retries fail
+  throw lastError;
+}
