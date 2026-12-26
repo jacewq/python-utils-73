@@ -1,71 +1,69 @@
-interface ProcessingInput {
-    id: string;
-    value: number;
-    label: string;
-}
+/**
+ * Memoization service for caching expensive asynchronous computations
+ */
+export class MemoizationService {
+  private cache: Map<string, { value: any; expiry: number }> = new Map();
+  private readonly MAX_CACHE_SIZE = 500;
 
-interface ProcessResult {
-    id: string;
-    status: 'success' | 'error';
-    message: string;
-}
+  /**
+   * Retrieves a value from cache or executes the provider function
+   * @param key Unique identifier for the operation
+   * @param provider Async function returning the data
+   * @param ttl Time-to-live in milliseconds (defaults to 5 minutes)
+   */
+  async getOrSet<T>(
+    key: string,
+    provider: () => Promise<T>,
+    ttl: number = 300000
+  ): Promise<T> {
+    const now = Date.now();
+    const entry = this.cache.get(key);
 
-export class DataProcessingService {
-    /**
-     * Validates and processes a batch of raw inputs.
-     * Each item undergoes strict type and range checking before processing.
-     */
-    public async processBatch(items: any[]): Promise<ProcessResult[]> {
-        const results: ProcessResult[] = [];
-
-        for (const item of items) {
-            try {
-                // Perform strict validation on the raw input item
-                const validatedItem = this.validate(item);
-
-                // Processing logic for validated items
-                const calculatedValue = validatedItem.value * 1.05;
-                const responseMessage = `Processed ${validatedItem.label}: result ${calculatedValue.toFixed(2)}`;
-
-                results.push({
-                    id: validatedItem.id,
-                    status: 'success',
-                    message: responseMessage
-                });
-            } catch (error) {
-                // Capture validation errors without breaking the loop
-                results.push({
-                    id: (item && typeof item.id === 'string') ? item.id : 'unknown',
-                    status: 'error',
-                    message: error instanceof Error ? error.message : 'Validation failed'
-                });
-            }
-        }
-
-        return results;
+    if (entry && entry.expiry > now) {
+      return entry.value as T;
     }
 
-    private validate(item: any): ProcessingInput {
-        if (!item || typeof item !== 'object') {
-            throw new Error('Input item must be a valid object');
-        }
+    const result = await provider();
 
-        if (typeof item.id !== 'string' || !item.id.match(/^[a-z0-9-]+$/i)) {
-            throw new Error('Item ID must be an alphanumeric string');
-        }
-
-        if (typeof item.value !== 'number' || item.value < 0) {
-            throw new Error('Item value must be a non-negative number');
-        }
-
-        if (typeof item.label !== 'string' || item.label.trim().length === 0) {
-            throw new Error('Item label cannot be empty');
-        }
-
-        return {
-            id: item.id,
-            value: item.value,
-            label: item.label.trim()
-        };
+    // Prevent memory leaks by capping cache size if limit reached
+    if (this.cache.size >= this.MAX_CACHE_SIZE) {
+      this.evict();
     }
+
+    this.cache.set(key, {
+      value: result,
+      expiry: now + ttl
+    });
+
+    return result;
+  }
+
+  private evict(): void {
+    const now = Date.now();
+    const expiredKeys: string[] = [];
+
+    for (const [key, entry] of this.cache.entries()) {
+      if (entry.expiry <= now) {
+        expiredKeys.push(key);
+      }
+    }
+
+    if (expiredKeys.length > 0) {
+      expiredKeys.forEach(k => this.cache.delete(k));
+    } else {
+      // Basic FIFO fallback if nothing is expired
+      const firstKey = this.cache.keys().next().value;
+      if (firstKey) this.cache.delete(firstKey);
+    }
+  }
+
+  invalidate(key: string): void {
+    this.cache.delete(key);
+  }
+
+  clear(): void {
+    this.cache.clear();
+  }
 }
+
+export const coreCache = new MemoizationService();
