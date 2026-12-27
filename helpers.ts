@@ -1,46 +1,44 @@
-/**
- * Configuration options for the retry helper utility.
- */
-export interface RetryOptions {
-  retries: number;
-  delay: number;
-  backoff?: boolean;
+export class PythonUtilsError extends Error {
+    constructor(message: string, public readonly code: string, public readonly details?: unknown) {
+        super(message);
+        this.name = 'PythonUtilsError';
+        Object.setPrototypeOf(this, PythonUtilsError.prototype);
+    }
 }
 
-/**
- * Executes an asynchronous operation with a specified number of retries and delay.
- * Designed to handle transient network errors or temporary service unavailability.
- */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { retries: 3, delay: 1000, backoff: true }
-): Promise<T> {
-  let lastError: unknown;
-  let currentDelay = options.delay;
-
-  for (let attempt = 0; attempt <= options.retries; attempt++) {
+export function safeExecution<T>(fn: () => T, fallback: T): T {
     try {
-      // Attempt the provided asynchronous operation
-      return await operation();
+        return fn();
     } catch (error) {
-      lastError = error;
-
-      // Check if we have remaining attempts left
-      if (attempt < options.retries) {
-        // Wait for the specified delay before the next attempt
-        await new Promise((resolve) => setTimeout(resolve, currentDelay));
-
-        // Apply exponential backoff if requested to reduce load on the server
-        if (options.backoff) {
-          currentDelay *= 2;
+        if (error instanceof PythonUtilsError) {
+            console.error(`[${error.code}] Python utils error: ${error.message}`, error.details);
+        } else if (error instanceof Error) {
+            console.error(`Unexpected error: ${error.message}`);
+        } else {
+            console.error('An unknown error occurred during execution', error);
         }
-      } else {
-        // Log failure when all retry attempts are exhausted
-        console.error(`Operation failed after ${options.retries + 1} attempts.`);
-      }
+        return fallback;
     }
-  }
+}
 
-  // Throw the last captured error if all retries fail
-  throw lastError;
+export async function safeAsyncExecution<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+    try {
+        return await fn();
+    } catch (error) {
+        if (error instanceof PythonUtilsError) {
+            console.error(`[${error.code}] Async Python utils error: ${error.message}`, error.details);
+        } else if (error instanceof Error) {
+            console.error(`Unexpected async error: ${error.message}`);
+        } else {
+            console.error('An unknown async error occurred', error);
+        }
+        return fallback;
+    }
+}
+
+export function ensureDefined<T>(value: T | null | undefined, message: string): T {
+    if (value === null || value === undefined) {
+        throw new PythonUtilsError(message, 'ERR_UNDEFINED_VALUE', { value });
+    }
+    return value;
 }
