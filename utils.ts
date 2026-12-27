@@ -1,45 +1,37 @@
-export interface ProcessingConfig {
-  maxRetries: number;
-  timeoutMs: number;
-}
-
-export interface InputData {
-  id: string;
-  payload: unknown;
+interface ProcessData {
+  id: number;
+  value: string | null;
 }
 
 /**
- * Validates input structure for processing loop
+ * Validates the structure and content of incoming data records.
  */
-export function validateInput(data: unknown): data is InputData {
-  if (typeof data !== 'object' || data === null) {
-    return false;
-  }
-
-  const { id, payload } = data as Record<string, unknown>;
-
+function isValid(data: any): data is ProcessData {
   return (
-    typeof id === 'string' &&
-    id.length > 0 &&
-    payload !== undefined
+    typeof data === 'object' &&
+    data !== null &&
+    typeof data.id === 'number' &&
+    (typeof data.value === 'string' || data.value === null)
   );
 }
 
 /**
- * Core processing loop with validation
+ * Main processing loop with integrated input validation.
  */
-export function processBatch(items: unknown[]): void {
-  for (const item of items) {
-    if (!validateInput(item)) {
-      console.error('Invalid input encountered, skipping item:', item);
-      continue;
-    }
+export function processBatch(inputs: unknown[]): ProcessData[] {
+  const results: ProcessData[] = [];
 
-    try {
-      console.log(`Processing item: ${item.id}`);
-      // Processing logic goes here
-    } catch (err) {
-      console.error(`Failed to process ${item.id}:`, err);
+  for (const input of inputs) {
+    if (isValid(input)) {
+      // Basic processing logic for valid inputs
+      results.push({
+        id: input.id,
+        value: input.value ?? 'default'
+      });
+    } else {
+      console.warn('Skipping malformed input entry:', input);
     }
   }
+
+  return results;
 }
