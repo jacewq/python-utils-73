@@ -1,37 +1,60 @@
-interface ProcessData {
-  id: number;
-  value: string | null;
+export interface InputData {
+  id: string;
+  value: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ValidationResult {
+  isValid: boolean;
+  errors: string[];
 }
 
 /**
- * Validates the structure and content of incoming data records.
+ * Validates incoming data objects against required schema constraints.
  */
-function isValid(data: any): data is ProcessData {
-  return (
-    typeof data === 'object' &&
-    data !== null &&
-    typeof data.id === 'number' &&
-    (typeof data.value === 'string' || data.value === null)
-  );
+export function validateInput(data: Partial<InputData>): ValidationResult {
+  const errors: string[] = [];
+
+  if (!data.id || typeof data.id !== 'string' || data.id.trim() === '') {
+    errors.push('id must be a non-empty string');
+  }
+
+  if (typeof data.value !== 'number' || isNaN(data.value)) {
+    errors.push('value must be a valid number');
+  }
+
+  if (data.value !== undefined && data.value < 0) {
+    errors.push('value cannot be negative');
+  }
+
+  return {
+    isValid: errors.length === 0,
+    errors
+  };
 }
 
 /**
- * Main processing loop with integrated input validation.
+ * Executes the main processing loop with strict input validation checks.
  */
-export function processBatch(inputs: unknown[]): ProcessData[] {
-  const results: ProcessData[] = [];
+export function processDataItems(items: unknown[]): InputData[] {
+  const validatedItems: InputData[] = [];
 
-  for (const input of inputs) {
-    if (isValid(input)) {
-      // Basic processing logic for valid inputs
-      results.push({
-        id: input.id,
-        value: input.value ?? 'default'
-      });
+  for (const rawItem of items) {
+    if (!rawItem || typeof rawItem !== 'object') {
+      console.error('Skipping non-object input item');
+      continue;
+    }
+
+    const data = rawItem as Partial<InputData>;
+    const validation = validateInput(data);
+
+    if (validation.isValid) {
+      // Type assertion is safe here after manual validation logic
+      validatedItems.push(data as InputData);
     } else {
-      console.warn('Skipping malformed input entry:', input);
+      console.error(`Validation failed for item: ${validation.errors.join('; ')}`);
     }
   }
 
-  return results;
+  return validatedItems;
 }
