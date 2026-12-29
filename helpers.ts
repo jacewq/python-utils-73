@@ -1,33 +1,40 @@
-import * as fs from 'fs';
-import * as path from 'path';
+/**
+ * Utility functions for python-utils-73
+ */
 
-interface LoggerConfig {
-  logDir: string;
-  maxSizeMb: number;
-  maxFiles: number;
+export interface ProcessResult {
+  output: string;
+  exitCode: number;
 }
 
-export const setupLogger = (config: LoggerConfig) => {
-  if (!fs.existsSync(config.logDir)) {
-    fs.mkdirSync(config.logDir, { recursive: true });
+/**
+ * Formats a python list string into a typed array
+ */
+export function parsePythonList(raw: string): string[] {
+  if (!raw.startsWith('[') || !raw.endsWith(']')) {
+    return [];
   }
+  const inner = raw.slice(1, -1);
+  return inner.split(',').map((item) => item.trim().replace(/['"]/g, ''));
+}
 
-  return (message: string) => {
-    const logPath = path.join(config.logDir, 'app.log');
-    const timestamp = new Date().toISOString();
-    const entry = `[${timestamp}] ${message}\n`;
+/**
+ * Escapes arguments for safe shell execution in python scripts
+ */
+export function escapePythonArg(arg: string): string {
+  return JSON.stringify(arg);
+}
 
-    if (fs.existsSync(logPath)) {
-      const stats = fs.statSync(logPath);
-      if (stats.size > config.maxSizeMb * 1024 * 1024) {
-        for (let i = config.maxFiles - 1; i >= 0; i--) {
-          const oldFile = i === 0 ? logPath : `${logPath}.${i}`;
-          const newFile = `${logPath}.${i + 1}`;
-          if (fs.existsSync(oldFile)) fs.renameSync(oldFile, newFile);
-        }
-      }
-    }
+/**
+ * Validates that an object contains required keys for python processing
+ */
+export function validateConfig(config: Record<string, unknown>, keys: string[]): boolean {
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(config, key));
+}
 
-    fs.appendFileSync(logPath, entry);
-  };
-};
+/**
+ * Generates a standard status object for utility operations
+ */
+export function createResult(output: string, exitCode: number = 0): ProcessResult {
+  return { output, exitCode };
+}
