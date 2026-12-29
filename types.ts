@@ -1,30 +1,63 @@
 /**
- * Represents the configuration options for Python utility operations.
+ * Standardized error codes for Python-like utility operations.
  */
-export interface PythonUtilConfig {
-    /** The target python executable path or environment name */
-    target: string;
-    /** Timeout in milliseconds for execution */
-    timeout?: number;
-    /** Whether to run in verbose logging mode */
-    verbose?: boolean;
+export type PythonErrorCode = 
+  | 'VALUE_ERROR' 
+  | 'INDEX_ERROR' 
+  | 'KEY_ERROR' 
+  | 'TYPE_ERROR' 
+  | 'RANGE_ERROR';
+
+/**
+ * Represents a failed operation with detailed context.
+ */
+export interface OperationError {
+  code: PythonErrorCode;
+  message: string;
+  timestamp: number;
+  context?: Record<string, unknown>;
 }
 
 /**
- * Represents the standardized result of a utility operation.
+ * Generic Result type for handling edge cases without throwing exceptions.
+ * Mimics patterns found in modern functional extensions of TypeScript.
  */
-export interface UtilityResult<T = unknown> {
-    /** Indicates whether the operation completed successfully */
-    success: boolean;
-    /** The resulting data payload if successful */
-    data?: T;
-    /** Error message if the operation failed */
-    error?: string;
-    /** Execution duration in milliseconds */
-    durationMs: number;
+export type Result<T, E = OperationError> =
+  | { ok: true; value: T }
+  | { ok: false; error: E };
+
+/**
+ * Factory for creating consistent error objects across the utility suite.
+ */
+export const createError = (
+  code: PythonErrorCode,
+  message: string,
+  context?: Record<string, unknown>
+): OperationError => ({
+  code,
+  message,
+  timestamp: Date.now(),
+  context,
+});
+
+/**
+ * Type guard to check if an object is a valid OperationError.
+ */
+export function isOperationError(obj: any): obj is OperationError {
+  return (
+    obj &&
+    typeof obj.code === 'string' &&
+    typeof obj.message === 'string' &&
+    typeof obj.timestamp === 'number'
+  );
 }
 
 /**
- * Type definition for generic callback handlers in python-utils.
+ * Utility for mapping native JavaScript errors to Python-style error results.
  */
-export type UtilityCallback<T> = (result: UtilityResult<T>) => void;
+export function wrapError(err: unknown, defaultCode: PythonErrorCode = 'VALUE_ERROR'): OperationError {
+  if (err instanceof Error) {
+    return createError(defaultCode, err.message);
+  }
+  return createError('RANGE_ERROR', String(err));
+}
