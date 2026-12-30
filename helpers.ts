@@ -1,40 +1,64 @@
 /**
- * Utility functions for python-utils-73
+ * Core performance optimization utilities for python-utils-73.
  */
 
-export interface ProcessResult {
-  output: string;
-  exitCode: number;
+interface MemoizedFunction<T extends (...args: any[]) => any> {
+    (...args: Parameters<T>): ReturnType<T>;
+    clearCache: () => void;
 }
 
 /**
- * Formats a python list string into a typed array
+ * Creates a memoized version of a synchronous function with a bounded cache.
  */
-export function parsePythonList(raw: string): string[] {
-  if (!raw.startsWith('[') || !raw.endsWith(']')) {
-    return [];
-  }
-  const inner = raw.slice(1, -1);
-  return inner.split(',').map((item) => item.trim().replace(/['"]/g, ''));
+export function memoize<T extends (...args: any[]) => any>(
+    fn: T,
+    maxSize: number = 1000
+): MemoizedFunction<T> {
+    const cache = new Map<string, ReturnType<T>>();
+    const keys: string[] = [];
+
+    const memoized = (...args: Parameters<T>): ReturnType<T> => {
+        const key = JSON.stringify(args);
+        
+        if (cache.has(key)) {
+            return cache.get(key) as ReturnType<T>;
+        }
+
+        const result = fn(...args);
+
+        if (cache.size >= maxSize) {
+            const oldestKey = keys.shift();
+            if (oldestKey !== undefined) {
+                cache.delete(oldestKey);
+            }
+        }
+
+        cache.set(key, result);
+        keys.push(key);
+
+        return result;
+    };
+
+    memoized.clearCache = (): void => {
+        cache.clear();
+        keys.length = 0;
+    };
+
+    return memoized;
 }
 
 /**
- * Escapes arguments for safe shell execution in python scripts
+ * Batches an array of items into smaller chunks for efficient processing.
  */
-export function escapePythonArg(arg: string): string {
-  return JSON.stringify(arg);
-}
+export function chunk<T>(array: T[], size: number): T[][] {
+    if (size <= 0) {
+        throw new Error('Chunk size must be greater than zero');
+    }
 
-/**
- * Validates that an object contains required keys for python processing
- */
-export function validateConfig(config: Record<string, unknown>, keys: string[]): boolean {
-  return keys.every((key) => Object.prototype.hasOwnProperty.call(config, key));
-}
+    const result: T[][] = [];
+    for (let i = 0; i < array.length; i += size) {
+        result.push(array.slice(i, i + size));
+    }
 
-/**
- * Generates a standard status object for utility operations
- */
-export function createResult(output: string, exitCode: number = 0): ProcessResult {
-  return { output, exitCode };
+    return result;
 }
