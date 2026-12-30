@@ -1,31 +1,31 @@
-export interface ProcessingConfig {
-  strict: boolean;
-  maxRetries: number;
-  timeoutMs: number;
+export interface RetryOptions {
+  retries?: number;
+  delay?: number;
+  backoffFactor?: number;
 }
 
-export function validateInput(input: unknown): asserts input is Record<string, unknown> {
-  if (input === null || typeof input !== 'object') {
-    throw new TypeError('Input must be a valid non-null object');
-  }
-}
+export async function retry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = {}
+): Promise<T> {
+  const retries = options.retries ?? 3;
+  const delay = options.delay ?? 1000;
+  const backoffFactor = options.backoffFactor ?? 2;
 
-export function processMainLoop(items: unknown[], config: ProcessingConfig): void {
-  if (config.maxRetries < 0) {
-    throw new RangeError('Max retries cannot be negative');
-  }
+  let currentDelay = delay;
 
-  for (const item of items) {
-    validateInput(item);
-    
-    if (typeof item['id'] !== 'string') {
-      if (config.strict) {
-        throw new Error('Strict mode: Item missing valid string id');
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt === retries) {
+        throw error;
       }
-      continue;
-    }
 
-    // Execute main processing step for validated item
-    console.log(`Processing item: ${item['id']}`);
+      await new Promise((resolve) => setTimeout(resolve, currentDelay));
+      currentDelay *= backoffFactor;
+    }
   }
+
+  throw new Error('Retry operation failed unexpectedly');
 }
