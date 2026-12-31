@@ -1,59 +1,41 @@
-type MemoFunction<T extends (...args: any[]) => any> = T & {
-  cache: Map<string, ReturnType<T>>;
-};
+/**
+ * Utility functions for data transformation and validation
+ */
+
+export type DataRecord = Record<string, unknown>;
 
 /**
- * Memoizes a function with an internal cache to optimize repeated expensive calls.
- * Uses JSON stringification for key generation for multi-argument stability.
+ * Safely extracts a nested property from an object using a dot-notation string
  */
-export function memoize<T extends (...args: any[]) => any>(
-  fn: T
-): MemoFunction<T> {
-  const cache = new Map<string, ReturnType<T>>();
-
-  const memoized = (...args: Parameters<T>): ReturnType<T> => {
-    const key = JSON.stringify(args);
-    if (cache.has(key)) {
-      return cache.get(key) as ReturnType<T>;
-    }
-    const result = fn(...args);
-    cache.set(key, result);
-    return result;
-  };
-
-  (memoized as any).cache = cache;
-  return memoized as MemoFunction<T>;
+export function getNestedValue(obj: DataRecord, path: string): unknown {
+  return path.split('.').reduce((acc: any, key: string) => {
+    return acc && typeof acc === 'object' ? acc[key] : undefined;
+  }, obj);
 }
 
 /**
- * Memory-efficient range generator similar to Python's range function.
- * Prevents unnecessary array allocations for large sequence iterations.
+ * Removes null or undefined values from an object
  */
-export function* range(start: number, stop?: number, step: number = 1): Generator<number> {
-  const actualStart = stop === undefined ? 0 : start;
-  const actualStop = stop === undefined ? start : stop;
-
-  if (step === 0) throw new Error("Step cannot be zero");
-
-  if (step > 0) {
-    for (let i = actualStart; i < actualStop; i += step) {
-      yield i;
-    }
-  } else {
-    for (let i = actualStart; i > actualStop; i += step) {
-      yield i;
+export function cleanObject<T extends DataRecord>(obj: T): Partial<T> {
+  const result: DataRecord = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== null && value !== undefined) {
+      result[key] = value;
     }
   }
+  return result as Partial<T>;
 }
 
 /**
- * Slices an array into smaller chunks for batch processing tasks.
+ * Converts a list of records into a map by a specified key
  */
-export function chunk<T>(array: T[], size: number): T[][] {
-  if (size <= 0) return [array];
-  const result: T[][] = [];
-  for (let i = 0; i < array.length; i += size) {
-    result.push(array.slice(i, i + size));
+export function indexBy<T extends DataRecord>(data: T[], key: keyof T): Map<string | number, T> {
+  const map = new Map<string | number, T>();
+  for (const item of data) {
+    const keyValue = item[key];
+    if (typeof keyValue === 'string' || typeof keyValue === 'number') {
+      map.set(keyValue, item);
+    }
   }
-  return result;
+  return map;
 }
