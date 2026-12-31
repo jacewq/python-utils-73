@@ -1,42 +1,48 @@
+const CACHE_STORE = new Map<string, { value: any; expiry: number }>();
+
 /**
- * Safe execution of Python utility wrappers
+ * Simple memoization helper for expensive operations with TTL support.
+ * Designed to reduce redundant computations in core utility modules.
  */
+export function memoize<T>(
+  key: string,
+  fn: () => T,
+  ttlMs: number = 300000
+): T {
+  const now = Date.now();
+  const cached = CACHE_STORE.get(key);
 
-export interface ExecutionResult<T> {
-  data: T | null;
-  error: string | null;
+  if (cached && cached.expiry > now) {
+    return cached.value;
+  }
+
+  const result = fn();
+  CACHE_STORE.set(key, {
+    value: result,
+    expiry: now + ttlMs,
+  });
+
+  // Basic cache eviction to manage memory footprint in long-running processes
+  if (CACHE_STORE.size > 500) {
+    const firstKey = CACHE_STORE.keys().next().value;
+    if (firstKey !== undefined) {
+      CACHE_STORE.delete(firstKey);
+    }
+  }
+
+  return result;
 }
 
-export class PythonExecutionError extends Error {
-  constructor(public readonly code: string, message: string) {
-    super(message);
-    this.name = 'PythonExecutionError';
+/**
+ * Generates a stable hash-like key from primitive values for lookup performance.
+ */
+export function generateCacheKey(...parts: (string | number | boolean | null | undefined)[]): string {
+  const rawKey = parts.map(p => String(p)).join('|');
+  let hash = 0;
+  for (let i = 0; i < rawKey.length; i++) {
+    const char = rawKey.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash |= 0; 
   }
+  return `h_${hash.toString(36)}`;
 }
-
-export const runSafe = <T>(fn: () => T): ExecutionResult<T> => {
-  try {
-    return { data: fn(), error: null };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown execution failure';
-    return { data: null, error: message };
-  }
-};
-
-export const validatePythonOutput = (data: unknown): boolean => {
-  if (data === null || data === undefined) return false;
-  if (typeof data === 'object' && Object.keys(data).length === 0) return false;
-  return true;
-};
-
-export const handleAsyncBoundary = async <T>(promise: Promise<T>): Promise<ExecutionResult<T>> => {
-  try {
-    const result = await promise;
-    return { data: result, error: null };
-  } catch (err) {
-    return {
-      data: null,
-      error: err instanceof Error ? err.message : 'Async operation failed',
-    };
-  }
-};
