@@ -1,60 +1,35 @@
-/**
- * Configuration options for the text transformation service.
- */
-interface TransformationOptions {
-  trimWhitespace: boolean;
-  caseType: 'snake' | 'camel' | 'pascal';
-  suffix?: string;
+export interface PythonProcessResult {
+  output: string;
+  exitCode: number;
+  error?: string;
 }
 
 /**
- * Service providing utility methods for data and string manipulation,
- * inspired by common Python string utilities.
+ * Executes a python script command in a synchronous child process.
+ * @param command - The full command string to execute.
+ * @param args - Array of string arguments for the python script.
+ * @returns A promise resolving to the process output and status.
  */
-export class DataFormattingService {
-  /**
-   * Transforms a string based on specific formatting rules.
-   * 
-   * @param input - The original string to be processed.
-   * @param options - Rules for whitespace, casing, and appending suffixes.
-   * @returns The modified string output.
-   */
-  public formatString(input: string, options: TransformationOptions): string {
-    let result = options.trimWhitespace ? input.trim() : input;
+export async function runPythonScript(command: string, args: string[]): Promise<PythonProcessResult> {
+  const { exec } = require('child_process');
 
-    switch (options.caseType) {
-      case 'snake':
-        result = result.replace(/[A-Z]/g, (match) => `_${match.toLowerCase()}`).replace(/^_/, '');
-        break;
-      case 'camel':
-        result = result.replace(/([-_][a-z])/gi, ($1) =>
-          $1.toUpperCase().replace('-', '').replace('_', '')
-        );
-        break;
-      case 'pascal':
-        const camel = result.replace(/([-_][a-z])/gi, ($1) =>
-          $1.toUpperCase().replace('-', '').replace('_', '')
-        );
-        result = camel.charAt(0).toUpperCase() + camel.slice(1);
-        break;
-    }
+  return new Promise((resolve) => {
+    const fullCommand = `${command} ${args.join(' ')}`;
+    exec(fullCommand, (error: Error | null, stdout: string, stderr: string) => {
+      resolve({
+        output: stdout.trim(),
+        exitCode: error ? (error as any).code || 1 : 0,
+        error: stderr || undefined,
+      });
+    });
+  });
+}
 
-    if (options.suffix) {
-      result += options.suffix;
-    }
-
-    return result;
-  }
-
-  /**
-   * Aggregates multiple values into a single string with a delimiter,
-   * similar to Python's str.join() method.
-   * 
-   * @param items - A collection of strings or numbers to concatenate.
-   * @param separator - The character string to use between elements.
-   * @returns A delimited string of all provided items.
-   */
-  public joinElements(items: (string | number)[], separator: string = ', '): string {
-    return items.map((item) => String(item)).join(separator);
-  }
+/**
+ * Formats python-style snake_case strings to camelCase for TS compatibility.
+ * @param str - The snake_case string input.
+ * @returns The converted camelCase string.
+ */
+export function formatPythonKey(str: string): string {
+  return str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 }
