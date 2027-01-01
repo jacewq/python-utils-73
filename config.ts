@@ -1,46 +1,55 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-interface AppConfig {
-  host: string;
-  port: number;
-  debug: boolean;
+export interface LoggerOptions {
+    logDir: string;
+    maxFileSizeMB: number;
+    maxFiles: number;
 }
 
-const DEFAULT_CONFIG: AppConfig = {
-  host: 'localhost',
-  port: 8080,
-  debug: false,
-};
+export class SimpleLogger {
+    private logFilePath: string;
+    private maxBytes: number;
+    private maxFiles: number;
 
-/**
- * Loads configuration from a JSON file with fallback to defaults
- */
-export function loadConfig(configPath: string): AppConfig {
-  try {
-    if (!fs.existsSync(configPath)) {
-      return { ...DEFAULT_CONFIG };
+    constructor(options: LoggerOptions) {
+        this.logFilePath = path.join(options.logDir, 'app.log');
+        this.maxBytes = options.maxFileSizeMB * 1024 * 1024;
+        this.maxFiles = options.maxFiles;
+        this.ensureLogDirectory(options.logDir);
     }
 
-    const fileContent = fs.readFileSync(configPath, 'utf-8');
-    const parsed: Partial<AppConfig> = JSON.parse(fileContent);
+    private ensureLogDirectory(dir: string): void {
+        if (!fs.existsSync(dir)) {
+            fs.mkdirSync(dir, { recursive: true });
+        }
+    }
 
-    return {
-      ...DEFAULT_CONFIG,
-      ...parsed,
-    };
-  } catch (error) {
-    console.error('Failed to parse config, using defaults:', error);
-    return { ...DEFAULT_CONFIG };
-  }
-}
+    private rotateLogs(): void {
+        if (!fs.existsSync(this.logFilePath)) return;
 
-/**
- * Merges runtime overrides with existing configuration
- */
-export function createConfig(overrides: Partial<AppConfig>): AppConfig {
-  return {
-    ...DEFAULT_CONFIG,
-    ...overrides,
-  };
+        const stats = fs.statSync(this.logFilePath);
+        if (stats.size < this.maxBytes) return;
+
+        for (let i = this.maxFiles - 1; i >= 1; i--) {
+            const current = `${this.logFilePath}.${i}`;
+            const next = `${this.logFilePath}.${i + 1}`;
+            if (fs.existsSync(current)) {
+                if (i === this.maxFiles - 1) {
+                    fs.unlinkSync(current);
+                } else {
+                    fs.renameSync(current, next);
+                }
+            }
+        }
+
+        fs.renameSync(this.logFilePath, `${this.logFilePath}.1`);
+    }
+
+    public log(message: string): void {
+        this.rotateLogs();
+        const timestamp = new Date().toISOString();
+        const formattedMessage = `[${timestamp}] ${message}\n`;
+        fs.appendFileSync(this.logFilePath, formattedMessage, { encoding: 'utf8' });
+    }
 }
