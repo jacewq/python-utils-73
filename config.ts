@@ -1,23 +1,46 @@
-export interface UtilityConfig {
-  readonly prefix: string;
-  readonly timeoutMs: number;
-  readonly maxRetries: number;
-  readonly debugMode: boolean;
+import * as fs from 'fs';
+import * as path from 'path';
+
+interface AppConfig {
+  host: string;
+  port: number;
+  debug: boolean;
 }
 
-export const DEFAULT_CONFIG: UtilityConfig = {
-  readonly: true,
-  prefix: 'py_util',
-  timeoutMs: 5000,
-  maxRetries: 3,
-  debugMode: false
+const DEFAULT_CONFIG: AppConfig = {
+  host: 'localhost',
+  port: 8080,
+  debug: false,
 };
 
-export function validateConfig(config: Partial<UtilityConfig>): UtilityConfig {
+/**
+ * Loads configuration from a JSON file with fallback to defaults
+ */
+export function loadConfig(configPath: string): AppConfig {
+  try {
+    if (!fs.existsSync(configPath)) {
+      return { ...DEFAULT_CONFIG };
+    }
+
+    const fileContent = fs.readFileSync(configPath, 'utf-8');
+    const parsed: Partial<AppConfig> = JSON.parse(fileContent);
+
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed,
+    };
+  } catch (error) {
+    console.error('Failed to parse config, using defaults:', error);
+    return { ...DEFAULT_CONFIG };
+  }
+}
+
+/**
+ * Merges runtime overrides with existing configuration
+ */
+export function createConfig(overrides: Partial<AppConfig>): AppConfig {
   return {
-    prefix: config.prefix ?? DEFAULT_CONFIG.prefix,
-    timeoutMs: config.timeoutMs ?? DEFAULT_CONFIG.timeoutMs,
-    maxRetries: config.maxRetries ?? DEFAULT_CONFIG.maxRetries,
-    debugMode: config.debugMode ?? DEFAULT_CONFIG.debugMode
+    ...DEFAULT_CONFIG,
+    ...overrides,
   };
 }
