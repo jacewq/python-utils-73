@@ -1,47 +1,34 @@
 export interface ProcessingConfig {
-  maxRetries: number;
-  timeoutMs: number;
-  strictMode: boolean;
+    strictMode: boolean;
+    maxRetries: number;
+    timeoutMs: number;
 }
 
-export interface InputData {
-  id: string;
-  payload: unknown;
-  timestamp: number;
+export function validateInput(input: unknown): asserts input is Record<string, unknown> {
+    if (input === null || typeof input !== 'object') {
+        throw new TypeError('Input must be a valid non-null object');
+    }
 }
 
-/**
- * validates input structure and ensures required fields exist
- */
-export function validateInput(data: unknown): data is InputData {
-  if (typeof data !== 'object' || data === null) return false;
-  
-  const { id, payload, timestamp } = data as Partial<InputData>;
-  
-  return (
-    typeof id === 'string' &&
-    id.length > 0 &&
-    payload !== undefined &&
-    typeof timestamp === 'number' &&
-    !isNaN(timestamp)
-  );
-}
-
-/**
- * main processing loop entry point with validation
- */
-export function processBatch(items: unknown[]): void {
-  for (const item of items) {
-    if (!validateInput(item)) {
-      console.error('validation error: malformed input detected');
-      continue;
+export function processMainLoop(items: unknown[], config: ProcessingConfig): void {
+    if (!Array.isArray(items)) {
+        throw new TypeError('Processing items must be an array');
     }
 
-    try {
-      console.log(`processing item: ${item.id}`);
-      // core logic execution happens here
-    } catch (error) {
-      console.error(`processing failure for ${item.id}:`, error);
+    if (config.maxRetries < 0) {
+        throw new RangeError('Max retries cannot be negative');
     }
-  }
+
+    for (const [index, item] of items.entries()) {
+        try {
+            validateInput(item);
+            // Process item successfully
+            console.debug(`Successfully processed item at index ${index}`);
+        } catch (error) {
+            if (config.strictMode) {
+                throw new Error(`Processing failed at index ${index}: ${(error as Error).message}`);
+            }
+            console.warn(`Skipping invalid item at index ${index}`);
+        }
+    }
 }
