@@ -1,35 +1,54 @@
-export interface PythonProcessResult {
-  output: string;
-  exitCode: number;
-  error?: string;
+import * as fs from 'fs';
+import * as path from 'path';
+
+export interface LoggerConfig {
+    logDir: string;
+    maxFileSizeMb: number;
+    maxFiles: number;
 }
 
-/**
- * Executes a python script command in a synchronous child process.
- * @param command - The full command string to execute.
- * @param args - Array of string arguments for the python script.
- * @returns A promise resolving to the process output and status.
- */
-export async function runPythonScript(command: string, args: string[]): Promise<PythonProcessResult> {
-  const { exec } = require('child_process');
+export class FileLogger {
+    private logFilePath: string;
+    private maxBytes: number;
+    private maxFiles: number;
 
-  return new Promise((resolve) => {
-    const fullCommand = `${command} ${args.join(' ')}`;
-    exec(fullCommand, (error: Error | null, stdout: string, stderr: string) => {
-      resolve({
-        output: stdout.trim(),
-        exitCode: error ? (error as any).code || 1 : 0,
-        error: stderr || undefined,
-      });
-    });
-  });
-}
+    constructor(config: LoggerConfig) {
+        this.maxBytes = config.maxFileSizeMb * 1024 * 1024;
+        this.maxFiles = config.maxFiles;
+        
+        if (!fs.existsSync(config.logDir)) {
+            fs.mkdirSync(config.logDir, { recursive: true });
+        }
+        this.logFilePath = path.join(config.logDir, 'app.log');
+    }
 
-/**
- * Formats python-style snake_case strings to camelCase for TS compatibility.
- * @param str - The snake_case string input.
- * @returns The converted camelCase string.
- */
-export function formatPythonKey(str: string): string {
-  return str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+    public log(message: string): void {
+        const timestamp = new Date().toISOString();
+        const formattedMessage = `[${timestamp}] ${message}\n`;
+        
+        this.rotateIfNeeded(Buffer.byteLength(formattedMessage, 'utf-8'));
+        fs.appendFileSync(this.logFilePath, formattedMessage, 'utf-8');
+    }
+
+    private rotateIfNeeded(incomingBytes: number): void {
+        if (!fs.existsSync(this.logFilePath)) {
+            return;
+        }
+
+        const stats = fs.statSync(this.logFilePath);
+        if (stats.size + incomingBytes > this.maxBytes) {
+            for (let i = this.maxFiles - 1; i >= 1; i--) {
+                const currentFile = `${this.logFilePath}.${i}`;
+                const nextFile = `${this.logFilePath}.${i + 1}`;
+                if (fs.existsSync(currentFile)) {
+                    if (i === this.maxFiles - 1) {
+                        fs.unlinkSync(currentFile);
+                    } else {
+                        fs.renameSync(currentFile, nextFile);
+                    }
+                }
+            }
+            fs.renameSync(this.logFilePath, `${this.logFilePath}.1`);
+        }
+    }
 }
